@@ -207,31 +207,37 @@ const SIM = (function () {
     kLin: 5.0,       // linearer Wasserwiderstand (1/s) – koppelt Ring an Wasserbewegung
     kQuad: 0.0030,   // quadratischer Widerstand für schnelle Bewegungen
     kAng: 0.7,       // zusätzliche Drehdämpfung (1/s)
-    flatten: 0.0011, // Fallende Scheiben stellen sich quer zur Strömung (Flattern)
+    flatten: 0.0050, // Fallende Scheiben stellen sich quer zur Strömung (Flattern)
+    edgeDrag: 0.7,   // Widerstand Kante-voran relativ zur Breitseite (-> Gleiten, Flattern)
     rb: 8,           // Halbe Ringdicke (Radius des Ring-"Schlauchs")
     e: 0.15,         // Stoßzahl (im Wasser gering)
-    mu: 0.30,        // Reibung Ring–Ring / Hindernisse
-    muFloor: 0.16,   // Reibung am Boden (gering, damit Ringe zu den Düsen rutschen)
+    mu: 0.20,        // Reibung Ring–Ring / Hindernisse
+    muFloor: 0.08,   // Reibung am Boden (gering, damit Ringe zu den Düsen rutschen)
     muPeg: 0.05,     // Reibung am Stab (Ringe gleiten herunter)
     maxV: 650, maxW: 16,
     // Wasserstrahl
-    jetV: 760,       // Austrittsgeschwindigkeit bei voller Leistung
+    jetV: 1000,      // Austrittsgeschwindigkeit bei voller Leistung
     jetCone: 0.17,   // Kegel-Streuung (rad)
     spawnRate: 55,   // Wasserpakete pro Sekunde
     jetMin: 0.50,    // Leistung direkt nach dem Drücken
-    jetRampT: 0.85,  // Zeit bis volle Leistung (langes Drücken)
+    jetRampT: 0.6,   // Zeit bis volle Leistung (langes Drücken)
     jetRise: 14, jetFall: 7,
     minHold: 0.14,   // Mindest-Strahldauer beim kurzen Antippen
     blobDamp: 1.0, blobGrow: 24,
     tiltV: 38,       // Wassergeschwindigkeit durch Neigen
+    circV: 90,       // Rückströmung: Wasser steigt an den Düsen auf und sinkt in der Mitte ab
+    circT: 1.4,      // Trägheit der Rückströmung (s)
+    drift: 6,        // Eigenbewegung des Wassers
+    intake: 140,     // Ansaugströmung am Boden zur laufenden Düse hin
     iters: 4,
+    pegLift: 40,     // Stäbe sind an der Rückwand befestigt und schweben über dem Boden (lose Ringe rutschen darunter durch)
   };
 
   /* ---------- Gehäuse-Geometrie ---------- */
   // Düsen: Position und Strahlrichtung (leicht zur Mitte geneigt)
-  const NOZZLES = [{ x: 70, y: 4, dir: 0.20 }, { x: 290, y: 4, dir: -0.20 }];
-  // Boden: "W"-Form, damit heruntergefallene Ringe immer zu einer Düse rutschen
-  const FLOOR = [[0, 60], [52, 6], [88, 6], [180, 44], [272, 6], [308, 6], [360, 60]];
+  const NOZZLES = [{ x: 45, y: 4, dir: 0.08 }, { x: 315, y: 4, dir: -0.08 }];
+  // Boden: "W"-Form mit V-Mulden genau über den Düsen – heruntergefallene Ringe rutschen immer in einen Strahl
+  const FLOOR = [[0, 60], [45, 4], [180, 58], [315, 4], [360, 60]];
   function floorY(x) {
     if (x <= 0) return FLOOR[0][1];
     for (let i = 1; i < FLOOR.length; i++) {
@@ -244,79 +250,79 @@ const SIM = (function () {
   /* =================================================================
      LEVEL-DATEN – reine Konfiguration, keine Logik.
      r: Ringe, s: Ringgröße (halber Abstand der Ring-Schläuche), tol: Winkeltoleranz (°),
-     jet: Düsenstärke, pegs: [x, Länge, {opts}] – opts: c=Farbe, mv=[Weg, Tempo, Phase],
+     jet: Düsenstärke, pegs: [x, Länge, {opts}] – opts: c=Farbe, mv=[Weg, Tempo, Phase], lift=höher aufgehängt,
        hook:'L'|'R' + y + ang (Wandhaken),
      obs: Schrägen [ax,ay,bx,by], bsk: Körbchen [x, yBoden, Breite], cur: Strömung [Stärke, Periode s],
      st: Sterngrenzen [max. Stöße für 3★, max. für 2★], hint: Einführung neuer Elemente.
      ================================================================= */
   const LEVELS = [
     // --- Welt 1: Badewanne (Lernlevel) ---
-    { r: 2, s: 22, tol: 42, jet: 1.0, pegs: [[180, 300]], st: [4, 9],
+    { r: 2, s: 27, tol: 42, jet: 1.0, pegs: [[180, 235]], st: [10, 21],
       hint: 'Halte einen Knopf gedrückt: Der Wasserstrahl wird stärker. Lass die Ringe auf den Stab sinken!' },
-    { r: 3, s: 22, tol: 40, jet: 1.0, pegs: [[180, 280]], st: [6, 12], hint: 'Kurz antippen = kleiner Stoß. Ringe fädeln nur ein, wenn sie fast waagerecht sind.' },
-    { r: 3, s: 21, tol: 38, jet: 1.0, pegs: [[125, 250], [235, 250]], st: [6, 12], hint: 'Zwei Stäbe – jeder Ring zählt auf jedem Stab.' },
-    { r: 4, s: 21, tol: 37, jet: 1.0, pegs: [[180, 260]], st: [8, 16] },
-    { r: 4, s: 20, tol: 36, jet: 1.0, pegs: [[125, 225], [235, 225]], st: [8, 16] },
+    { r: 3, s: 27, tol: 40, jet: 1.0, pegs: [[180, 225]], st: [10, 20], hint: 'Kurz antippen = kleiner Stoß. Ringe fädeln nur ein, wenn sie fast waagerecht sind.' },
+    { r: 3, s: 26, tol: 38, jet: 1.0, pegs: [[125, 250], [235, 250]], st: [7, 14], hint: 'Zwei Stäbe – jeder Ring zählt auf jedem Stab.' },
+    { r: 4, s: 26, tol: 37, jet: 1.0, pegs: [[125, 225], [235, 225]], st: [12, 23] },
+    { r: 4, s: 25, tol: 36, jet: 1.0, pegs: [[180, 215]], st: [15, 30] },
     // --- Welt 2: Aquarium (leicht) ---
-    { r: 4, s: 20, tol: 35, jet: 1.0, pegs: [[145, 215], [215, 215]], st: [8, 16] },
-    { r: 5, s: 20, tol: 34, jet: 1.0, pegs: [[180, 235]], st: [10, 20] },
-    { r: 5, s: 20, tol: 33, jet: 1.0, pegs: [[120, 205], [240, 205]], st: [10, 20] },
-    { r: 5, s: 19, tol: 32, jet: 1.0, pegs: [[110, 195], [250, 195]], st: [10, 20] },
-    { r: 6, s: 19, tol: 31, jet: 1.0, pegs: [[125, 200], [235, 200]], st: [12, 24] },
+    { r: 4, s: 24, tol: 35, jet: 1.0, pegs: [[125, 215], [235, 215]], st: [8, 16] },
+    { r: 5, s: 24, tol: 34, jet: 1.0, pegs: [[130, 215], [230, 215]], st: [8, 16] },
+    { r: 5, s: 23, tol: 33, jet: 1.0, pegs: [[120, 205], [240, 205]], st: [10, 21] },
+    { r: 5, s: 23, tol: 32, jet: 1.0, pegs: [[110, 195], [250, 195]], st: [8, 17] },
+    { r: 6, s: 22, tol: 30, jet: 1.0, pegs: [[120, 200], [240, 200]], st: [10, 20] },
     // --- Welt 3: Seerosenteich (leicht) ---
-    { r: 6, s: 19, tol: 30, jet: 1.0, pegs: [[110, 185], [180, 205], [250, 185]], st: [12, 24] },
-    { r: 6, s: 19, tol: 30, jet: 1.0, pegs: [[130, 175], [230, 175]], st: [12, 24] },
-    { r: 7, s: 19, tol: 29, jet: 1.0, pegs: [[110, 175], [180, 195], [250, 175]], st: [14, 28] },
-    { r: 7, s: 18, tol: 28, jet: 1.0, pegs: [[28, 170], [180, 195], [332, 170]], st: [14, 28] },
-    { r: 7, s: 18, tol: 28, jet: 1.0, pegs: [[125, 165], [235, 165]], st: [14, 28] },
-    // --- Welt 4: Korallenriff (mittel) – Neu: bewegliche Stäbe ---
-    { r: 5, s: 19, tol: 30, jet: 1.0, pegs: [[180, 225, { mv: [40, 0.5, 0] }]], st: [10, 20],
-      hint: '<b>Neu: Bewegliche Stäbe</b><br>Der Stab fährt langsam hin und her. Warte den richtigen Moment ab!' },
-    { r: 6, s: 19, tol: 29, jet: 1.0, pegs: [[130, 195, { mv: [22, 0.6, 0] }], [230, 195]], st: [12, 24] },
-    { r: 6, s: 18, tol: 28, jet: 1.0, pegs: [[180, 205, { mv: [50, 0.5, 0] }]], st: [12, 24] },
-    { r: 4, s: 19, tol: 30, jet: 1.0, pegs: [[125, 205, { c: 0 }], [235, 205, { c: 1 }]], st: [8, 16],
+    { r: 6, s: 21, tol: 30, jet: 1.0, pegs: [[130, 175], [230, 175]], st: [10, 20] },
+    { r: 6, s: 20, tol: 30, jet: 1.0, pegs: [[105, 185], [180, 145, { lift: 110 }], [255, 185]], st: [14, 29], hint: 'Der mittlere Stab hängt höher an der Rückwand.' },
+    { r: 7, s: 20, tol: 28, jet: 1.0, pegs: [[125, 165], [235, 165]], st: [12, 25] },
+    { r: 7, s: 20, tol: 28, jet: 1.0, pegs: [[105, 165], [180, 145, { lift: 110 }], [255, 165]], st: [16, 31] },
+    { r: 7, s: 20, tol: 29, jet: 1.0, pegs: [[105, 175], [180, 145, { lift: 110 }], [255, 175]], st: [20, 39] },
+    // --- Welt 4: Korallenriff (mittel) – Neu: bewegliche Stäbe, Farben ---
+    { r: 5, s: 21, tol: 30, jet: 1.0, pegs: [[125, 215, { mv: [20, 0.5, 0] }], [235, 215]], st: [8, 16],
+      hint: '<b>Neu: Bewegliche Stäbe</b><br>Ein Stab fährt langsam hin und her. Warte den richtigen Moment ab!' },
+    { r: 6, s: 20, tol: 29, jet: 1.0, pegs: [[130, 195, { mv: [22, 0.6, 0] }], [230, 195]], st: [15, 30] },
+    { r: 6, s: 20, tol: 28, jet: 1.0, pegs: [[125, 195, { mv: [22, 0.5, 0] }], [235, 195, { mv: [22, 0.5, 3.14] }]], st: [10, 21] },
+    { r: 4, s: 21, tol: 30, jet: 1.0, pegs: [[125, 205, { c: 0 }], [235, 205, { c: 1 }]], st: [13, 26],
       hint: '<b>Neu: Farben</b><br>Jeder Ring passt nur auf den Stab mit seiner Farbe.' },
-    { r: 6, s: 18, tol: 28, jet: 1.0, pegs: [[125, 185, { c: 0 }], [235, 185, { c: 1 }]], st: [12, 24] },
-    // --- Welt 5: Retro 80er (mittel) – Neu: Schrägen ---
-    { r: 6, s: 18, tol: 28, jet: 1.0, pegs: [[110, 175, { c: 0 }], [180, 195, { c: 1 }], [250, 175, { c: 2 }]], st: [13, 26] },
-    { r: 5, s: 19, tol: 30, jet: 1.0, pegs: [[180, 190]], obs: [[16, 420, 105, 370], [344, 420, 255, 370]], st: [10, 20],
+    { r: 6, s: 20, tol: 28, jet: 1.0, pegs: [[125, 185, { c: 0 }], [235, 185, { c: 1 }]], st: [18, 35] },
+    // --- Welt 5: Retro 80er (mittel) – Neu: Schrägen, Strömung ---
+    { r: 8, s: 19, tol: 26, jet: 1.0, pegs: [[120, 180], [240, 180]], obs: [[180, 335, 145, 305], [180, 335, 215, 305]], st: [10, 13],
       hint: '<b>Neu: Schrägen</b><br>Ringe und Wasser gleiten an den Schrägen entlang.' },
-    { r: 6, s: 18, tol: 28, jet: 1.0, pegs: [[120, 180], [240, 180]], obs: [[180, 330, 145, 300], [180, 330, 215, 300]], st: [12, 24] },
-    { r: 6, s: 18, tol: 27, jet: 1.0, pegs: [[125, 175, { mv: [20, 0.6, 0] }], [235, 175, { mv: [20, 0.6, 3.14] }]], st: [13, 26] },
-    { r: 6, s: 18, tol: 27, jet: 1.0, pegs: [[125, 180], [235, 180]], cur: [38, 9], st: [12, 24],
+    { r: 6, s: 19, tol: 28, jet: 1.0, pegs: [[125, 185], [235, 185]], obs: [[16, 430, 100, 388], [344, 430, 260, 388]], st: [12, 23] },
+    { r: 6, s: 20, tol: 28, jet: 1.0, pegs: [[105, 175, { c: 0 }], [180, 145, { c: 1, lift: 110 }], [255, 175, { c: 2 }]], st: [39, 79] },
+    { r: 7, s: 19, tol: 26, jet: 1.0, pegs: [[125, 175, { mv: [20, 0.6, 0] }], [235, 175, { mv: [20, 0.6, 3.14] }]], obs: [[180, 335, 145, 305], [180, 335, 215, 305]], st: [16, 31] },
+    { r: 6, s: 19, tol: 27, jet: 1.0, pegs: [[125, 180], [235, 180]], cur: [38, 9], st: [23, 46],
       hint: '<b>Neu: Strömung</b><br>Eine sanfte, wechselnde Strömung treibt die Ringe zur Seite.' },
-    // --- Welt 6: Eiswasser (mittel) – Neu: Haken & Körbchen ---
-    { r: 7, s: 18, tol: 27, jet: 1.0, pegs: [[180, 190, { mv: [38, 0.45, 0] }]], cur: [28, 11], st: [14, 28] },
-    { r: 7, s: 18, tol: 26, jet: 1.0, pegs: [[125, 175, { c: 0 }], [235, 175, { c: 1 }]], obs: [[180, 340, 142, 310], [180, 340, 218, 310]], st: [14, 28] },
-    { r: 5, s: 18, tol: 30, jet: 1.0, pegs: [[180, 175], [0, 95, { hook: 'L', y: 250, ang: 35 }], [0, 95, { hook: 'R', y: 250, ang: 35 }]], st: [10, 20],
+    // --- Welt 6: Eiswasser (mittel) – Neu: Haken, Körbchen ---
+    { r: 6, s: 19, tol: 27, jet: 1.0, pegs: [[125, 175, { c: 0 }], [235, 175, { c: 1 }]], obs: [[180, 335, 145, 305], [180, 335, 215, 305]], st: [32, 63] },
+    { r: 7, s: 19, tol: 27, jet: 1.0, pegs: [[180, 190, { mv: [38, 0.45, 0] }]], cur: [28, 11], st: [36, 72] },
+    { r: 4, s: 20, tol: 32, jet: 1.0, pegs: [[180, 175], [0, 100, { hook: 'L', y: 250, ang: 35 }], [0, 100, { hook: 'R', y: 250, ang: 35 }]], st: [32, 65],
       hint: '<b>Neu: Wandhaken</b><br>Haken stehen schräg – der Ring muss passend gekippt sein.' },
-    { r: 7, s: 18, tol: 27, jet: 1.0, pegs: [[125, 175], [235, 175], [0, 95, { hook: 'L', y: 270, ang: 32 }], [0, 95, { hook: 'R', y: 270, ang: 32 }]], cur: [25, 12], st: [14, 28] },
-    { r: 6, s: 18, tol: 28, jet: 1.0, pegs: [[180, 180]], bsk: [[110, 240, 66], [250, 240, 66]], st: [12, 24],
+    { r: 6, s: 19, tol: 28, jet: 1.0, pegs: [[180, 180]], bsk: [[105, 330, 66], [255, 330, 66]], st: [19, 38],
       hint: '<b>Neu: Körbchen</b><br>Ringe, die in einem Körbchen liegen bleiben, zählen auch.' },
+    { r: 9, s: 19, tol: 26, jet: 1.0, pegs: [[125, 175], [235, 175], [0, 100, { hook: 'L', y: 270, ang: 32 }], [0, 100, { hook: 'R', y: 270, ang: 32 }]], cur: [25, 12], st: [20, 39] },
     // --- Welt 7: Tiefsee (schwer) ---
-    { r: 8, s: 18, tol: 26, jet: 1.0, pegs: [[110, 165, { c: 0 }], [180, 185, { c: 1 }], [250, 165, { c: 2 }]], st: [17, 34] },
-    { r: 8, s: 17, tol: 26, jet: 1.0, pegs: [[125, 165, { mv: [24, 0.6, 0] }], [235, 165, { mv: [24, 0.6, 3.14] }]], obs: [[16, 430, 100, 385], [344, 430, 260, 385]], st: [17, 34] },
-    { r: 8, s: 17, tol: 25, jet: 1.0, pegs: [[180, 175], [0, 100, { hook: 'L', y: 260, ang: 34 }], [0, 100, { hook: 'R', y: 260, ang: 34 }]], cur: [30, 10], st: [17, 34] },
-    { r: 8, s: 17, tol: 25, jet: 1.0, pegs: [[125, 160, { c: 0 }], [235, 160, { c: 1 }]], bsk: [[180, 300, 66]], st: [17, 34] },
-    { r: 9, s: 17, tol: 25, jet: 1.0, pegs: [[110, 155], [180, 175, { mv: [28, 0.5, 0] }], [250, 155]], cur: [32, 10], st: [19, 38] },
+    { r: 10, s: 18, tol: 22, jet: 1.0, pegs: [[105, 155], [180, 145, { mv: [28, 0.5, 0], lift: 110 }], [255, 155]], cur: [32, 10], st: [22, 44] },
+    { r: 8, s: 18, tol: 25, jet: 1.0, pegs: [[125, 160, { c: 0 }], [235, 160, { c: 1 }]], bsk: [[180, 300, 66]], st: [20, 40] },
+    { r: 8, s: 18, tol: 25, jet: 1.0, pegs: [[180, 175], [0, 100, { hook: 'L', y: 260, ang: 34 }], [0, 100, { hook: 'R', y: 260, ang: 34 }]], cur: [30, 10], st: [30, 60] },
+    { r: 8, s: 18, tol: 26, jet: 1.0, pegs: [[125, 165, { mv: [24, 0.6, 0] }], [235, 165, { mv: [24, 0.6, 3.14] }]], obs: [[16, 430, 100, 388], [344, 430, 260, 388]], st: [34, 68] },
+    { r: 8, s: 18, tol: 26, jet: 1.0, pegs: [[105, 165, { c: 0 }], [180, 145, { c: 1, lift: 110 }], [255, 165, { c: 2 }]], st: [54, 107] },
     // --- Welt 8: Lavahöhle (schwer) ---
-    { r: 9, s: 17, tol: 24, jet: 1.0, pegs: [[110, 160, { c: 0 }], [180, 175, { c: 1 }], [250, 160, { c: 2 }]], obs: [[16, 430, 100, 390], [344, 430, 260, 390]], st: [19, 38] },
-    { r: 9, s: 17, tol: 24, jet: 1.0, pegs: [[125, 160, { mv: [24, 0.55, 0] }], [235, 160, { mv: [24, 0.55, 1.6] }]], cur: [34, 9], st: [19, 38] },
-    { r: 9, s: 17, tol: 24, jet: 1.0, pegs: [[125, 160, { c: 0 }], [235, 160, { c: 1 }], [0, 100, { hook: 'L', y: 270, ang: 33, c: 0 }], [0, 100, { hook: 'R', y: 270, ang: 33, c: 1 }]], st: [19, 38] },
-    { r: 10, s: 17, tol: 23, jet: 1.0, pegs: [[110, 155, { mv: [16, 0.6, 0] }], [180, 170, { mv: [22, 0.5, 2] }], [250, 155, { mv: [16, 0.6, 4] }]], obs: [[180, 360, 150, 335], [180, 360, 210, 335]], st: [21, 42] },
-    { r: 10, s: 17, tol: 23, jet: 1.0, pegs: [[110, 155, { c: 0 }], [180, 170, { c: 1 }], [250, 155, { c: 2 }]], cur: [34, 10], st: [21, 42] },
+    { r: 10, s: 18, tol: 22, jet: 1.0, pegs: [[125, 160, { mv: [24, 0.55, 0] }], [235, 160, { mv: [24, 0.55, 1.6] }]], cur: [34, 9], st: [38, 77] },
+    { r: 9, s: 18, tol: 24, jet: 1.0, pegs: [[125, 160, { c: 0 }], [235, 160, { c: 1 }], [0, 100, { hook: 'L', y: 270, ang: 33, c: 0 }], [0, 100, { hook: 'R', y: 270, ang: 33, c: 1 }]], st: [27, 54] },
+    { r: 9, s: 18, tol: 24, jet: 1.0, pegs: [[105, 160, { c: 0 }], [180, 145, { c: 1, lift: 110 }], [255, 160, { c: 2 }]], st: [44, 89] },
+    { r: 10, s: 17, tol: 23, jet: 1.0, pegs: [[105, 155, { mv: [14, 0.55, 0] }], [180, 145, { mv: [14, 0.55, 0], lift: 110 }], [255, 155, { mv: [14, 0.55, 0] }]], obs: [[16, 430, 100, 388], [344, 430, 260, 388]], st: [103, 205] },
+    { r: 10, s: 17, tol: 23, jet: 1.0, pegs: [[105, 155, { c: 0 }], [180, 145, { c: 1, lift: 110 }], [255, 155, { c: 2 }]], cur: [34, 10], st: [48, 97] },
     // --- Welt 9: Weltraum-Tank (schwer) ---
-    { r: 10, s: 16, tol: 23, jet: 1.0, pegs: [[125, 155], [235, 155]], bsk: [[180, 290, 62]], obs: [[16, 440, 95, 400], [344, 440, 265, 400]], st: [21, 42] },
-    { r: 10, s: 16, tol: 22, jet: 1.0, pegs: [[125, 155, { c: 0, mv: [20, 0.55, 0] }], [235, 155, { c: 1, mv: [20, 0.55, 3.14] }]], st: [21, 42] },
-    { r: 10, s: 16, tol: 22, jet: 1.0, pegs: [[180, 165, { mv: [30, 0.5, 0] }], [0, 105, { hook: 'L', y: 270, ang: 34 }], [0, 105, { hook: 'R', y: 270, ang: 34 }]], cur: [34, 9], st: [21, 42] },
-    { r: 11, s: 16, tol: 22, jet: 1.0, pegs: [[110, 150, { c: 0 }], [180, 165, { c: 1 }], [250, 150, { c: 2 }]], obs: [[180, 370, 150, 345], [180, 370, 210, 345]], cur: [28, 11], st: [23, 46] },
-    { r: 11, s: 16, tol: 22, jet: 1.0, pegs: [[110, 150, { mv: [16, 0.6, 0] }], [180, 165], [250, 150, { mv: [16, 0.6, 3.14] }]], bsk: [[48, 300, 62], [312, 300, 62]], st: [23, 46] },
+    { r: 11, s: 16, tol: 21, jet: 1.0, pegs: [[125, 155], [235, 155]], bsk: [[180, 380, 62]], obs: [[16, 430, 100, 388], [344, 430, 260, 388]], st: [32, 65] },
+    { r: 11, s: 17, tol: 21, jet: 1.0, pegs: [[125, 150, { mv: [16, 0.6, 0] }], [235, 150, { mv: [16, 0.6, 3.14] }]], cur: [30, 10], st: [42, 84] },
+    { r: 10, s: 17, tol: 22, jet: 1.0, pegs: [[180, 165, { mv: [30, 0.5, 0] }], [0, 100, { hook: 'L', y: 270, ang: 34 }], [0, 100, { hook: 'R', y: 270, ang: 34 }]], cur: [34, 9], st: [65, 130] },
+    { r: 10, s: 17, tol: 22, jet: 1.0, pegs: [[125, 155, { c: 0, mv: [20, 0.55, 0] }], [235, 155, { c: 1, mv: [20, 0.55, 3.14] }]], st: [49, 98] },
+    { r: 10, s: 17, tol: 22, jet: 1.0, pegs: [[105, 150, { c: 0 }], [180, 145, { c: 1, lift: 110 }], [255, 150, { c: 2 }]], cur: [28, 11], st: [61, 123] },
     // --- Welt 10: Leuchtquallen-Nacht (sehr schwer) ---
-    { r: 11, s: 16, tol: 21, jet: 1.0, pegs: [[110, 150, { c: 0, mv: [14, 0.6, 0] }], [180, 165, { c: 1 }], [250, 150, { c: 2, mv: [14, 0.6, 3.14] }]], st: [24, 48] },
-    { r: 11, s: 16, tol: 21, jet: 1.0, pegs: [[125, 150], [235, 150], [0, 105, { hook: 'L', y: 280, ang: 34 }], [0, 105, { hook: 'R', y: 280, ang: 34 }]], obs: [[180, 380, 150, 355], [180, 380, 210, 355]], cur: [32, 10], st: [24, 48] },
-    { r: 12, s: 16, tol: 21, jet: 1.0, pegs: [[110, 150, { c: 0 }], [180, 165, { c: 1, mv: [22, 0.5, 0] }], [250, 150, { c: 2 }]], cur: [36, 9], st: [26, 52] },
-    { r: 12, s: 16, tol: 20, jet: 1.0, pegs: [[110, 150, { mv: [18, 0.55, 0] }], [180, 165, { mv: [18, 0.55, 2.1] }], [250, 150, { mv: [18, 0.55, 4.2] }]], obs: [[16, 440, 95, 400], [344, 440, 265, 400]], cur: [30, 10], st: [26, 52] },
-    { r: 12, s: 16, tol: 20, jet: 1.0, pegs: [[125, 150, { c: 0 }], [235, 150, { c: 1 }], [0, 105, { hook: 'L', y: 280, ang: 34, c: 2 }], [0, 105, { hook: 'R', y: 280, ang: 34, c: 2 }]], cur: [34, 10], st: [26, 52] },
+    { r: 12, s: 16, tol: 20, jet: 1.0, pegs: [[125, 150], [235, 150], [0, 100, { hook: 'L', y: 280, ang: 34 }], [0, 100, { hook: 'R', y: 280, ang: 34 }]], cur: [32, 10], st: [52, 104] },
+    { r: 12, s: 16, tol: 20, jet: 1.0, pegs: [[105, 150, { mv: [16, 0.55, 0] }], [180, 145, { mv: [16, 0.55, 0], lift: 110 }], [255, 150, { mv: [16, 0.55, 0] }]], obs: [[16, 430, 100, 388], [344, 430, 260, 388]], cur: [30, 10], st: [114, 229] },
+    { r: 12, s: 16, tol: 20, jet: 1.0, pegs: [[125, 150, { c: 0 }], [235, 150, { c: 1 }], [0, 100, { hook: 'L', y: 280, ang: 34 }], [0, 100, { hook: 'R', y: 280, ang: 34 }]], cur: [34, 10], st: [58, 116] },
+    { r: 12, s: 16, tol: 21, jet: 1.0, pegs: [[105, 150, { c: 0 }], [180, 145, { c: 1, mv: [22, 0.5, 0], lift: 110 }], [255, 150, { c: 2 }]], cur: [36, 9], st: [56, 112] },
+    { r: 10, s: 16, tol: 22, jet: 1.0, pegs: [[105, 150, { c: 0, mv: [14, 0.6, 0] }], [180, 145, { c: 1, lift: 110 }], [255, 150, { c: 2, mv: [14, 0.6, 3.14] }]], st: [110, 220] },
   ];
 
   /* ---------- Zufallszahlen (deterministisch, Zustand in der Welt) ---------- */
@@ -353,7 +359,7 @@ const SIM = (function () {
       seg(S, x - w / 2, y + h, x - w / 2, y, 3, 'bsk');
       seg(S, x - w / 2, y, x + w / 2, y, 3, 'bsk');
       seg(S, x + w / 2, y, x + w / 2, y + h, 3, 'bsk');
-      seg(S, x, y - 3, x, floorY(x) - 4, 3, 'pole');
+      // Körbchen hängen an der Rückwand (keine Stange zum Boden, sonst blockieren sie rutschende Ringe)
     }
     // Stäbe & Haken
     for (const p of def.pegs) {
@@ -361,7 +367,7 @@ const SIM = (function () {
       const peg = {
         x0: p[0], len: p[1], r: 4, c: o.c === undefined ? -1 : o.c,
         amp: o.mv ? o.mv[0] : 0, spd: o.mv ? o.mv[1] : 0, ph: o.mv ? (o.mv[2] || 0) : 0,
-        hook: o.hook || null, hy: o.y || 0, ang: 0,
+        hook: o.hook || null, hy: o.y || 0, ang: 0, lift: o.lift || 0,
         bx: 0, by: 0, tx: 0, ty: 0, dx: 0, dy: 1, vx: 0, vy: 0,
       };
       if (peg.hook) peg.ang = (peg.hook === 'L' ? 1 : -1) * (o.ang || 35) * DEG;
@@ -375,7 +381,7 @@ const SIM = (function () {
       const side = i % 2, row = (i / 2) | 0;
       const L = def.s;
       const r = {
-        x: (side ? 290 : 70) + (rnd(wd) - 0.5) * 40 + (row % 2 ? 10 : -10) * (side ? -1 : 1),
+        x: (side ? 300 : 60) + (rnd(wd) - 0.5) * 30 + (row % 2 ? 8 : -8) * (side ? -1 : 1),
         y: 24 + row * 24 + rnd(wd) * 6,
         a: (rnd(wd) - 0.5) * 0.8, vx: 0, vy: 0, w: 0,
         L, m: 1, I: L * L * 0.8,
@@ -391,7 +397,7 @@ const SIM = (function () {
     return wd;
   }
 
-  function mkJet() { return { held: false, rel: false, holdT: 0, out: 0, acc: 0 }; }
+  function mkJet() { return { held: false, rel: false, holdT: 0, out: 0, acc: 0, circ: 0 }; }
 
   /* ---------- Eingabe-Schnittstelle ---------- */
   function press(wd, i) {
@@ -416,7 +422,7 @@ const SIM = (function () {
         p.vx = p.amp * p.spd * Math.cos(p.spd * t + p.ph);
         const fy = floorY(x);
         p.vy = (floorY(x + 0.5) - floorY(x - 0.5)) * p.vx;
-        p.bx = x; p.by = fy - 2; p.dx = 0; p.dy = 1;
+        p.bx = x; p.by = fy + P.pegLift + p.lift; p.dx = 0; p.dy = 1;
       }
       p.tx = p.bx + p.dx * p.len; p.ty = p.by + p.dy * p.len;
     }
@@ -435,6 +441,7 @@ const SIM = (function () {
       const rate = target > j.out ? P.jetRise : P.jetFall;
       j.out += (target - j.out) * Math.min(1, rate * DT);
       if (j.out < 0.004) j.out = 0;
+      j.circ += (j.out - j.circ) * DT / P.circT;
       if (j.out > 0.03) {
         j.acc += P.spawnRate * DT;
         while (j.acc >= 1) { j.acc -= 1; spawnBlob(wd, i, j.out); }
@@ -492,8 +499,24 @@ const SIM = (function () {
       if (d2 < r2) { const q = 1 - d2 / r2, w = q * q; sx += w * b.vx; sy += w * b.vy; sw += w; }
     }
     const n = sw > 1 ? sw : 1;
-    WV.x = sx / n + currentAt(wd, y) + wd.tilt * P.tiltV;
-    WV.y = sy / n;
+    // + sanfte Eigenbewegung des Wassers (verhindert, dass Ringe ewig im labilen Gleichgewicht liegen)
+    WV.x = sx / n + currentAt(wd, y) + wd.tilt * P.tiltV + P.drift * Math.sin(wd.t * 0.7 + y * 0.03 + x * 0.013);
+    WV.y = sy / n + P.drift * 0.5 * Math.sin(wd.t * 0.53 + x * 0.025);
+    // Großräumige Rückströmung: oben zur Mitte hin, in der Mitte abwärts;
+    // unten saugt die laufende Pumpe Wasser zur Düse hin an
+    for (let i = 0; i < 2; i++) {
+      const o = wd.jets[i].out;
+      if (o > 0.02 && y < 90) {
+        const ex = x - NOZZLES[i].x, ax = Math.abs(ex);
+        WV.x -= Math.sign(ex) * P.intake * o * Math.min(1, ax / 15) * (1 - y / 90) * Math.exp(-ax / 110);
+      }
+      const c = wd.jets[i].circ;
+      if (c < 0.01) continue;
+      const dx = x - (W / 2 + (i ? -35 : 35));
+      const up = y < 150 ? 0 : y > 400 ? 1 : (y - 150) / 250;
+      WV.x -= P.circV * 0.5 * c * Math.tanh(dx / 60) * up;
+      WV.y -= P.circV * c * Math.exp(-(dx * dx) / 4900) * (0.4 + 0.6 * y / H);
+    }
     return WV;
   }
   function currentAt(wd, y) {
@@ -618,7 +641,7 @@ const SIM = (function () {
         const ox = r.x - p.bx, oy = r.y - p.by, along = ox * p.dx + oy * p.dy;
         const perp = Math.abs(ox * p.dy - oy * p.dx);
         if (s > p.len + P.rb + p.r + 1 || perp > r.L + 4 || along < -20) {
-          r.th = -1; wd.events.push({ type: 'off', x: r.x, y: r.y });
+          r.th = -1; wd.events.push({ type: 'off', x: r.x, y: r.y, why: s > p.len + P.rb + p.r + 1 ? (s > 1e8 ? 'flat' : 'top') : perp > r.L + 4 ? 'side' : 'below' });
         }
         continue;
       }
@@ -631,7 +654,7 @@ const SIM = (function () {
         const along = (r.x - p.tx) * p.dx + (r.y - p.ty) * p.dy; // >0: Ring über der Spitze
         const vrel = (r.vx - p.vx) * p.dx + (r.vy - p.vy) * p.dy;
         const colorOk = p.c < 0 || p.c === r.c;
-        if (tilt < wd.tol && colorOk && along > -P.rb && vrel < 40) {
+        if (tilt < wd.tol && colorOk && along > -P.rb && vrel < 12) {
           r.th = i; r.restT = 0;
           wd.events.push({ type: 'thread', x: p.tx, y: p.ty, i });
         } else if (!colorOk || tilt >= wd.tol) {
@@ -665,7 +688,10 @@ const SIM = (function () {
         const px = r.x + ux * o, py = r.y + uy * o;
         const w = waterVel(wd, px, py);
         const vpx = r.vx - r.w * uy * o, vpy = r.vy + r.w * ux * o;
-        const qx = k * (w.x - vpx), qy = k * (w.y - vpy);
+        // Anisotroper Widerstand: längs der Ringachse (Kante voran) viel geringer als quer (Breitseite)
+        const rx = w.x - vpx, ry = w.y - vpy;
+        const ra = (rx * ux + ry * uy) * P.edgeDrag, rn = rx * -uy + ry * ux;
+        const qx = k * (ra * ux - rn * uy), qy = k * (ra * uy + rn * ux);
         fx += qx; fy += qy; tq += o * (ux * qy - uy * qx);
         wsx += w.x; wsy += w.y;
       }
@@ -700,7 +726,9 @@ const SIM = (function () {
         }
         for (let pi = 0; pi < wd.pegs.length; pi++) {
           const p = wd.pegs[pi];
-          const bx = p.bx - p.dx * 12, by = p.by - p.dy * 12; // Stab etwas im Boden verankert
+          const bx = p.bx, by = p.by;
+          // Auflage-Scheibe am Stabfuß: hält nur aufgefädelte Ringe (für lose Ringe wäre sie eine Klemmstelle)
+          if (!p.hook && r.th === pi) ringVsSeg(r, ux, uy, bx - 11, by - 2, bx + 11, by - 2, 3, p.vx, p.vy, P.mu);
           if (r.th === pi) {
             const L = r.L;
             tubeVsSeg(r, r.x + ux * L, r.y + uy * L, bx, by, p.tx, p.ty, p.r, p.vx, p.vy, P.muPeg);
@@ -747,20 +775,24 @@ const SIM = (function () {
       let da = r.a - r.oa; if (da > Math.PI) da -= 2 * Math.PI; else if (da < -Math.PI) da += 2 * Math.PI;
       const mv = Math.hypot(mx, my) / DT + Math.abs(da) / DT * r.L * 0.5;
       r.ms = (r.ms || 0) + (mv - (r.ms || 0)) * 0.06;
+      // Hysterese: zum Landen muss der Ring ruhig sein (<10), gelandet bleibt er bis zu deutlicher Bewegung (>30)
+      const lim = r.landed ? 30 : 10;
       let ok = false;
       if (r.th >= 0) {
         const p = wd.pegs[r.th];
         const along = (r.x - p.bx) * p.dx + (r.y - p.by) * p.dy;
-        ok = along < p.len - P.rb * 1.6 && r.ms < 10;
+        ok = along < p.len - P.rb * 1.6 && r.ms < lim;
       } else {
         for (const b of wd.baskets) {
-          if (Math.abs(r.x - b.x) < b.w / 2 && r.y > b.y && r.y < b.y + b.h + 6 && r.ms < 10) { ok = true; break; }
+          if (Math.abs(r.x - b.x) < b.w / 2 && r.y > b.y && r.y < b.y + b.h + 6 && r.ms < lim) { ok = true; break; }
         }
       }
-      r.restT = ok ? r.restT + DT : 0;
       const was = r.landed;
-      r.landed = r.restT > 0.35;
-      if (r.landed && !was) wd.events.push({ type: 'land', x: r.x, y: r.y });
+      r.restT = ok ? r.restT + DT : 0;
+      r.landed = ok && (was || r.restT > 0.35);
+      // Landungs-Effekt nur einmal pro Auffädeln (nicht bei jedem Wackeln)
+      if (r.landed && !was && !r.landFx) { r.landFx = true; wd.events.push({ type: 'land', x: r.x, y: r.y }); }
+      if (r.th < 0 && !ok) r.landFx = false;
       if (r.landed) landed++;
     }
     wd.landed = landed;
@@ -1370,7 +1402,7 @@ function drawRing(c, r, th, half) {
 
 function drawPeg(c, p, th) {
   const col = p.c >= 0 ? MECH_COLORS[p.c] : th.peg;
-  const bx = p.bx - p.dx * 4, by = p.by - p.dy * 4;
+  const bx = p.bx, by = p.by;
   c.lineCap = 'round';
   c.lineWidth = p.r * 2 + 2.5; c.strokeStyle = 'rgba(0,0,0,0.45)';
   c.beginPath(); c.moveTo(bx, by); c.lineTo(p.tx, p.ty); c.stroke();
@@ -1385,9 +1417,13 @@ function drawPeg(c, p, th) {
   if (p.hook) { // Wandhalterung
     c.fillStyle = shade(th.casing, -12); const x = p.hook === 'L' ? 0 : W - 8;
     roundRect(c, x, p.by - 14, 8, 28, 3); c.fill();
-  } else {   // Sockel
-    c.fillStyle = shade(th.casing, -16);
-    c.beginPath(); c.ellipse(p.bx, p.by + 1, 9, 4, 0, 0, 7); c.fill();
+  } else {   // Auflage-Scheibe + Halterung an der Rückwand
+    c.fillStyle = 'rgba(0,0,0,0.25)';
+    c.beginPath(); c.arc(p.bx, p.by - 10, 5, 0, 7); c.fill();
+    c.fillStyle = shade(th.casing, -14);
+    c.beginPath(); c.ellipse(p.bx, p.by - 2, 13, 4.5, 0, 0, 7); c.fill();
+    c.strokeStyle = 'rgba(255,255,255,0.45)'; c.lineWidth = 1;
+    c.beginPath(); c.ellipse(p.bx, p.by - 1.5, 12, 3.5, 0, 0.2, Math.PI - 0.2); c.stroke();
   }
 }
 
@@ -1411,7 +1447,8 @@ function drawStatics(c, wd, th) {
       c.beginPath(); c.moveTo(s.ax + nx, s.ay + ny); c.lineTo(s.bx + nx, s.by + ny); c.stroke();
     }
   }
-  for (const b of wd.baskets) { // Netz
+  for (const b of wd.baskets) { // Wandhalterung + Netz
+    c.fillStyle = 'rgba(0,0,0,0.22)'; c.beginPath(); c.arc(b.x, b.y + b.h * 0.5, 5, 0, 7); c.fill();
     c.strokeStyle = 'rgba(255,255,255,0.3)'; c.lineWidth = 1;
     c.beginPath();
     for (let x = b.x - b.w / 2 + 8; x < b.x + b.w / 2; x += 8) { c.moveTo(x, b.y); c.lineTo(x, b.y + b.h); }
