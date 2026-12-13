@@ -1,0 +1,1838 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Wasserringe">
+<meta name="theme-color" content="#1a5f8a">
+<meta name="format-detection" content="telephone=no">
+<title>Wasserringe</title>
+<!-- Icon wird per JS als PNG-Data-URL aus Canvas erzeugt (iOS mag kein SVG als Touch-Icon); SVG als Fallback -->
+<link id="appleIcon" rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%235ec8f2'/%3E%3Crect x='22' y='18' width='136' height='144' rx='18' fill='%23bff0ff'/%3E%3Crect x='86' y='70' width='8' height='84' rx='4' fill='%23fff'/%3E%3Cellipse cx='90' cy='60' rx='30' ry='9' fill='none' stroke='%23ff5d8f' stroke-width='9'/%3E%3Cellipse cx='90' cy='146' rx='30' ry='9' fill='none' stroke='%23ffd23f' stroke-width='9'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%235ec8f2'/%3E%3Crect x='30' y='22' width='4' height='34' fill='%23fff'/%3E%3Cellipse cx='32' cy='20' rx='13' ry='4' fill='none' stroke='%23ff5d8f' stroke-width='4'/%3E%3Cellipse cx='32' cy='52' rx='13' ry='4' fill='none' stroke='%23ffd23f' stroke-width='4'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --sat: env(safe-area-inset-top, 0px);
+    --sab: env(safe-area-inset-bottom, 0px);
+    --sal: env(safe-area-inset-left, 0px);
+    --sar: env(safe-area-inset-right, 0px);
+    --accent: #ff5d8f;
+    --casing: #5ec8f2;
+    --ink: #0d3b57;
+  }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    overflow: hidden; position: fixed; inset: 0;
+    background: #10304a;
+    touch-action: none;
+    -webkit-user-select: none; user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "Segoe UI", Roboto, sans-serif;
+  }
+  #cv { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
+  #safeProbe { position: absolute; visibility: hidden; pointer-events: none;
+    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+
+  /* ---------- HUD ---------- */
+  #hud { position: absolute; left: calc(var(--sal) + 10px); right: calc(var(--sar) + 10px);
+    top: calc(var(--sat) + 6px); height: 44px; display: flex; align-items: center; gap: 8px;
+    pointer-events: none; color: #fff; }
+  #hud .pill { background: rgba(0,0,0,.28); border-radius: 22px; height: 40px; display: flex;
+    align-items: center; padding: 0 12px; font-weight: 700; font-size: 15px; white-space: nowrap;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.25); }
+  #hud .grow { flex: 1; justify-content: center; overflow: hidden; text-overflow: ellipsis; }
+  #hud button { pointer-events: auto; }
+  .iconbtn { width: 44px; height: 44px; border-radius: 22px; border: none; color: #fff; font-size: 18px;
+    background: rgba(0,0,0,.3); box-shadow: inset 0 1px 0 rgba(255,255,255,.3); font-weight: 800; padding: 0; }
+  .iconbtn:active { transform: scale(.93); }
+  #starInfo { font-size: 13px; opacity: .95; }
+
+  /* ---------- Düsen-Knöpfe ---------- */
+  .jetbtn { position: absolute; width: 112px; height: 112px; border-radius: 50%;
+    touch-action: none; display: flex; align-items: center; justify-content: center; color: rgba(255,255,255,.95);
+    font-weight: 900; font-size: 17px; letter-spacing: .5px; text-shadow: 0 1px 2px rgba(0,0,0,.35);
+    background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.7) 0%, var(--accent) 22%, var(--accent) 60%, rgba(0,0,0,.35) 100%);
+    box-shadow: 0 7px 0 rgba(0,0,0,.35), 0 10px 18px rgba(0,0,0,.35), inset 0 -6px 10px rgba(0,0,0,.25);
+    transition: transform .05s, box-shadow .05s; }
+  .jetbtn.down { transform: translateY(6px) scale(.97);
+    box-shadow: 0 1px 0 rgba(0,0,0,.35), 0 3px 8px rgba(0,0,0,.35), inset 0 6px 12px rgba(0,0,0,.3); }
+  .jetbtn .pw { position: absolute; inset: -9px; border-radius: 50%; pointer-events: none;
+    background: conic-gradient(rgba(255,255,255,.95) var(--p, 0%), transparent 0);
+    -webkit-mask: radial-gradient(circle, transparent 58px, #000 59px); mask: radial-gradient(circle, transparent 58px, #000 59px); opacity: .85; }
+  .hidden { display: none !important; }
+
+  /* ---------- Screens / Overlays ---------- */
+  .screen { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; padding: calc(var(--sat) + 16px) calc(var(--sar) + 18px) calc(var(--sab) + 16px) calc(var(--sal) + 18px);
+    box-sizing: border-box; background: rgba(6, 26, 44, .72); color: #fff; text-align: center;
+    -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+  .screen h1 { font-size: 44px; margin: 0 0 4px; line-height: 1.02; letter-spacing: -1px;
+    text-shadow: 0 3px 0 rgba(0,0,0,.25); }
+  .screen h2 { font-size: 28px; margin: 0 0 12px; }
+  .screen p { margin: 6px 0; opacity: .92; font-size: 16px; line-height: 1.35; }
+  .card { background: rgba(255,255,255,.12); border-radius: 22px; padding: 18px; width: 100%; max-width: 360px;
+    box-sizing: border-box; box-shadow: inset 0 1px 0 rgba(255,255,255,.25); }
+  .btn { display: block; width: 100%; max-width: 300px; margin: 9px auto; height: 56px; border-radius: 28px;
+    border: none; font-size: 19px; font-weight: 800; color: #fff; background: var(--accent);
+    box-shadow: 0 5px 0 rgba(0,0,0,.3), inset 0 2px 0 rgba(255,255,255,.35); }
+  .btn:active { transform: translateY(4px); box-shadow: 0 1px 0 rgba(0,0,0,.3); }
+  .btn.sec { background: rgba(255,255,255,.2); }
+  .row { display: flex; gap: 10px; justify-content: center; width: 100%; max-width: 320px; margin: 0 auto; }
+  .row .btn { margin: 9px 0; }
+  .toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; max-width: 300px;
+    margin: 8px auto; font-size: 17px; font-weight: 700; }
+  .toggle button { width: 86px; height: 40px; border-radius: 20px; border: none; font-weight: 800; font-size: 15px;
+    background: rgba(255,255,255,.2); color: #fff; }
+  .toggle button.on { background: #36d17a; }
+  .stars { font-size: 52px; letter-spacing: 6px; margin: 6px 0 4px; }
+  .stars .off { opacity: .22; }
+  .big { font-size: 20px; font-weight: 800; }
+  #levelList { width: 100%; max-width: 420px; flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch;
+    touch-action: pan-y; margin: 8px 0; padding-bottom: 8px; }
+  .world { margin: 4px 0 12px; text-align: left; }
+  .world .wname { font-size: 14px; font-weight: 800; opacity: .9; margin: 0 4px 6px; letter-spacing: .3px; }
+  .grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .lv { aspect-ratio: 1; border-radius: 16px; border: none; color: #fff; font-weight: 900; font-size: 20px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0;
+    box-shadow: 0 4px 0 rgba(0,0,0,.3), inset 0 2px 0 rgba(255,255,255,.3); touch-action: pan-y; }
+  .lv small { font-size: 10px; letter-spacing: 1px; margin-top: 2px; }
+  .lv.locked { opacity: .38; filter: grayscale(.8); }
+  #banner { position: absolute; left: 50%; transform: translateX(-50%); top: calc(var(--sat) + 62px);
+    width: min(340px, 88vw); background: rgba(0,0,0,.58); color: #fff; border-radius: 18px; padding: 12px 16px;
+    box-sizing: border-box; text-align: center; font-size: 15px; line-height: 1.35; pointer-events: none;
+    transition: opacity .4s; }
+  #banner b { font-size: 17px; }
+  #debug { position: absolute; left: calc(var(--sal) + 6px); top: calc(var(--sat) + 54px); max-width: 60vw; color: #0f0;
+    font: 10px/1.3 Menlo, monospace; background: rgba(0,0,0,.55); padding: 6px 8px; border-radius: 8px; }
+  #debug button { font: 10px Menlo, monospace; margin: 2px; padding: 4px 7px; border-radius: 6px; border: 0; }
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="safeProbe"></div>
+
+<!-- HUD -->
+<div id="hud" class="hidden">
+  <button class="iconbtn" id="btnPause" aria-label="Pause">❚❚</button>
+  <div class="pill grow" id="lvlLabel">Level 1</div>
+  <div class="pill" id="ringInfo">◯ 0/2</div>
+  <div class="pill" id="pressInfo">💧 0 <span id="starInfo"></span></div>
+</div>
+
+<!-- Düsen-Knöpfe -->
+<div class="jetbtn hidden" id="jetL"><div class="pw"></div>LINKS</div>
+<div class="jetbtn hidden" id="jetR"><div class="pw"></div>RECHTS</div>
+
+<div id="banner" class="hidden"></div>
+
+<!-- Startbildschirm -->
+<div class="screen" id="scrStart">
+  <h1>Wasser&shy;ringe</h1>
+  <p style="margin-bottom:18px">Pumpe Wasser, wirble die Ringe auf<br>und fädle sie auf die Stäbe.</p>
+  <button class="btn" id="btnPlay">Spielen</button>
+  <button class="btn sec" id="btnLevels">Levelauswahl</button>
+  <div class="card" style="margin-top:14px">
+    <div class="toggle"><span>🔊 Ton</span><button id="tglSound">An</button></div>
+    <div class="toggle"><span>📱 Neigen steuert Wasser</span><button id="tglTilt">Aus</button></div>
+  </div>
+  <p style="font-size:12px;opacity:.6;margin-top:14px">Tipp: Zum Home-Bildschirm hinzufügen für Vollbild.</p>
+</div>
+
+<!-- Levelauswahl -->
+<div class="screen hidden" id="scrLevels" style="justify-content:flex-start">
+  <div class="row" style="max-width:420px;align-items:center;justify-content:space-between">
+    <button class="iconbtn" id="btnLvBack" aria-label="Zurück">‹</button>
+    <h2 style="margin:0">Levels</h2>
+    <div id="totalStars" class="big" style="min-width:44px">★0</div>
+  </div>
+  <div id="levelList"></div>
+</div>
+
+<!-- Pause -->
+<div class="screen hidden" id="scrPause">
+  <h2>Pause</h2>
+  <p id="pauseInfo"></p>
+  <button class="btn" id="btnResume">Weiter</button>
+  <button class="btn sec" id="btnRestart">Neustart</button>
+  <button class="btn sec" id="btnPauseLevels">Levelauswahl</button>
+  <div class="card" style="margin-top:10px">
+    <div class="toggle"><span>🔊 Ton</span><button id="tglSound2">An</button></div>
+    <div class="toggle"><span>📱 Neigen</span><button id="tglTilt2">Aus</button></div>
+  </div>
+</div>
+
+<!-- Level geschafft -->
+<div class="screen hidden" id="scrWin">
+  <h2 id="winTitle">Level geschafft!</h2>
+  <div class="stars" id="winStars"></div>
+  <p class="big" id="winPresses"></p>
+  <p id="winHint" style="font-size:14px;opacity:.75"></p>
+  <button class="btn" id="btnNext">Nächstes Level</button>
+  <div class="row">
+    <button class="btn sec" id="btnRetry">Nochmal</button>
+    <button class="btn sec" id="btnWinLevels">Levels</button>
+  </div>
+</div>
+
+<div id="debug" class="hidden"></div>
+
+<script>
+'use strict';
+/* =====================================================================
+   WASSERRINGE – Water Ring Toss
+   Aufbau:
+     1. SIM     – Level-Daten + Physik (DOM-frei, auch in Node testbar)
+     2. THEMES  – Themenwelten (Farben)
+     3. AUDIO   – Web-Audio-Synthese
+     4. RENDER  – Canvas-Zeichnung (Gehäuse, Hintergründe, Ringe, Stäbe)
+     5. INPUT   – Pointer Events (Multitouch), Neigung
+     6. UI/GAME – Menüs, Fortschritt, Spielschleife
+   Weltkoordinaten: x nach rechts, y nach OBEN, Wasserraum 360 × 560.
+   ===================================================================== */
+
+// ===== SIM START =====
+const SIM = (function () {
+  const W = 360, H = 560;
+  const DT = 1 / 120;                 // feste Physik-Zeitschrittweite (120 Hz)
+  const DEG = Math.PI / 180;
+
+  /* ---------- Physik-Konstanten ---------- */
+  const P = {
+    g: 340,          // Netto-Schwerkraft (Schwerkraft minus Auftrieb), Einheiten/s²
+    kLin: 5.0,       // linearer Wasserwiderstand (1/s) – koppelt Ring an Wasserbewegung
+    kQuad: 0.0030,   // quadratischer Widerstand für schnelle Bewegungen
+    kAng: 0.7,       // zusätzliche Drehdämpfung (1/s)
+    flatten: 0.0011, // Fallende Scheiben stellen sich quer zur Strömung (Flattern)
+    rb: 8,           // Halbe Ringdicke (Radius des Ring-"Schlauchs")
+    e: 0.15,         // Stoßzahl (im Wasser gering)
+    mu: 0.30,        // Reibung Ring–Ring / Hindernisse
+    muFloor: 0.16,   // Reibung am Boden (gering, damit Ringe zu den Düsen rutschen)
+    muPeg: 0.05,     // Reibung am Stab (Ringe gleiten herunter)
+    maxV: 650, maxW: 16,
+    // Wasserstrahl
+    jetV: 760,       // Austrittsgeschwindigkeit bei voller Leistung
+    jetCone: 0.17,   // Kegel-Streuung (rad)
+    spawnRate: 55,   // Wasserpakete pro Sekunde
+    jetMin: 0.50,    // Leistung direkt nach dem Drücken
+    jetRampT: 0.85,  // Zeit bis volle Leistung (langes Drücken)
+    jetRise: 14, jetFall: 7,
+    minHold: 0.14,   // Mindest-Strahldauer beim kurzen Antippen
+    blobDamp: 1.0, blobGrow: 24,
+    tiltV: 38,       // Wassergeschwindigkeit durch Neigen
+    iters: 4,
+  };
+
+  /* ---------- Gehäuse-Geometrie ---------- */
+  // Düsen: Position und Strahlrichtung (leicht zur Mitte geneigt)
+  const NOZZLES = [{ x: 70, y: 4, dir: 0.20 }, { x: 290, y: 4, dir: -0.20 }];
+  // Boden: "W"-Form, damit heruntergefallene Ringe immer zu einer Düse rutschen
+  const FLOOR = [[0, 60], [52, 6], [88, 6], [180, 44], [272, 6], [308, 6], [360, 60]];
+  function floorY(x) {
+    if (x <= 0) return FLOOR[0][1];
+    for (let i = 1; i < FLOOR.length; i++) {
+      const a = FLOOR[i - 1], b = FLOOR[i];
+      if (x <= b[0]) return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]);
+    }
+    return FLOOR[FLOOR.length - 1][1];
+  }
+
+  /* =================================================================
+     LEVEL-DATEN – reine Konfiguration, keine Logik.
+     r: Ringe, s: Ringgröße (halber Abstand der Ring-Schläuche), tol: Winkeltoleranz (°),
+     jet: Düsenstärke, pegs: [x, Länge, {opts}] – opts: c=Farbe, mv=[Weg, Tempo, Phase],
+       hook:'L'|'R' + y + ang (Wandhaken),
+     obs: Schrägen [ax,ay,bx,by], bsk: Körbchen [x, yBoden, Breite], cur: Strömung [Stärke, Periode s],
+     st: Sterngrenzen [max. Stöße für 3★, max. für 2★], hint: Einführung neuer Elemente.
+     ================================================================= */
+  const LEVELS = [
+    // --- Welt 1: Badewanne (Lernlevel) ---
+    { r: 2, s: 22, tol: 42, jet: 1.0, pegs: [[180, 300]], st: [4, 9],
+      hint: 'Halte einen Knopf gedrückt: Der Wasserstrahl wird stärker. Lass die Ringe auf den Stab sinken!' },
+    { r: 3, s: 22, tol: 40, jet: 1.0, pegs: [[180, 280]], st: [6, 12], hint: 'Kurz antippen = kleiner Stoß. Ringe fädeln nur ein, wenn sie fast waagerecht sind.' },
+    { r: 3, s: 21, tol: 38, jet: 1.0, pegs: [[125, 250], [235, 250]], st: [6, 12], hint: 'Zwei Stäbe – jeder Ring zählt auf jedem Stab.' },
+    { r: 4, s: 21, tol: 37, jet: 1.0, pegs: [[180, 260]], st: [8, 16] },
+    { r: 4, s: 20, tol: 36, jet: 1.0, pegs: [[125, 225], [235, 225]], st: [8, 16] },
+    // --- Welt 2: Aquarium (leicht) ---
+    { r: 4, s: 20, tol: 35, jet: 1.0, pegs: [[145, 215], [215, 215]], st: [8, 16] },
+    { r: 5, s: 20, tol: 34, jet: 1.0, pegs: [[180, 235]], st: [10, 20] },
+    { r: 5, s: 20, tol: 33, jet: 1.0, pegs: [[120, 205], [240, 205]], st: [10, 20] },
+    { r: 5, s: 19, tol: 32, jet: 1.0, pegs: [[110, 195], [250, 195]], st: [10, 20] },
+    { r: 6, s: 19, tol: 31, jet: 1.0, pegs: [[125, 200], [235, 200]], st: [12, 24] },
+    // --- Welt 3: Seerosenteich (leicht) ---
+    { r: 6, s: 19, tol: 30, jet: 1.0, pegs: [[110, 185], [180, 205], [250, 185]], st: [12, 24] },
+    { r: 6, s: 19, tol: 30, jet: 1.0, pegs: [[130, 175], [230, 175]], st: [12, 24] },
+    { r: 7, s: 19, tol: 29, jet: 1.0, pegs: [[110, 175], [180, 195], [250, 175]], st: [14, 28] },
+    { r: 7, s: 18, tol: 28, jet: 1.0, pegs: [[28, 170], [180, 195], [332, 170]], st: [14, 28] },
+    { r: 7, s: 18, tol: 28, jet: 1.0, pegs: [[125, 165], [235, 165]], st: [14, 28] },
+    // --- Welt 4: Korallenriff (mittel) – Neu: bewegliche Stäbe ---
+    { r: 5, s: 19, tol: 30, jet: 1.0, pegs: [[180, 225, { mv: [40, 0.5, 0] }]], st: [10, 20],
+      hint: '<b>Neu: Bewegliche Stäbe</b><br>Der Stab fährt langsam hin und her. Warte den richtigen Moment ab!' },
+    { r: 6, s: 19, tol: 29, jet: 1.0, pegs: [[130, 195, { mv: [22, 0.6, 0] }], [230, 195]], st: [12, 24] },
+    { r: 6, s: 18, tol: 28, jet: 1.0, pegs: [[180, 205, { mv: [50, 0.5, 0] }]], st: [12, 24] },
+    { r: 4, s: 19, tol: 30, jet: 1.0, pegs: [[125, 205, { c: 0 }], [235, 205, { c: 1 }]], st: [8, 16],
+      hint: '<b>Neu: Farben</b><br>Jeder Ring passt nur auf den Stab mit seiner Farbe.' },
+    { r: 6, s: 18, tol: 28, jet: 1.0, pegs: [[125, 185, { c: 0 }], [235, 185, { c: 1 }]], st: [12, 24] },
+    // --- Welt 5: Retro 80er (mittel) – Neu: Schrägen ---
+    { r: 6, s: 18, tol: 28, jet: 1.0, pegs: [[110, 175, { c: 0 }], [180, 195, { c: 1 }], [250, 175, { c: 2 }]], st: [13, 26] },
+    { r: 5, s: 19, tol: 30, jet: 1.0, pegs: [[180, 190]], obs: [[16, 420, 105, 370], [344, 420, 255, 370]], st: [10, 20],
+      hint: '<b>Neu: Schrägen</b><br>Ringe und Wasser gleiten an den Schrägen entlang.' },
+    { r: 6, s: 18, tol: 28, jet: 1.0, pegs: [[120, 180], [240, 180]], obs: [[180, 330, 145, 300], [180, 330, 215, 300]], st: [12, 24] },
+    { r: 6, s: 18, tol: 27, jet: 1.0, pegs: [[125, 175, { mv: [20, 0.6, 0] }], [235, 175, { mv: [20, 0.6, 3.14] }]], st: [13, 26] },
+    { r: 6, s: 18, tol: 27, jet: 1.0, pegs: [[125, 180], [235, 180]], cur: [38, 9], st: [12, 24],
+      hint: '<b>Neu: Strömung</b><br>Eine sanfte, wechselnde Strömung treibt die Ringe zur Seite.' },
+    // --- Welt 6: Eiswasser (mittel) – Neu: Haken & Körbchen ---
+    { r: 7, s: 18, tol: 27, jet: 1.0, pegs: [[180, 190, { mv: [38, 0.45, 0] }]], cur: [28, 11], st: [14, 28] },
+    { r: 7, s: 18, tol: 26, jet: 1.0, pegs: [[125, 175, { c: 0 }], [235, 175, { c: 1 }]], obs: [[180, 340, 142, 310], [180, 340, 218, 310]], st: [14, 28] },
+    { r: 5, s: 18, tol: 30, jet: 1.0, pegs: [[180, 175], [0, 95, { hook: 'L', y: 250, ang: 35 }], [0, 95, { hook: 'R', y: 250, ang: 35 }]], st: [10, 20],
+      hint: '<b>Neu: Wandhaken</b><br>Haken stehen schräg – der Ring muss passend gekippt sein.' },
+    { r: 7, s: 18, tol: 27, jet: 1.0, pegs: [[125, 175], [235, 175], [0, 95, { hook: 'L', y: 270, ang: 32 }], [0, 95, { hook: 'R', y: 270, ang: 32 }]], cur: [25, 12], st: [14, 28] },
+    { r: 6, s: 18, tol: 28, jet: 1.0, pegs: [[180, 180]], bsk: [[110, 240, 66], [250, 240, 66]], st: [12, 24],
+      hint: '<b>Neu: Körbchen</b><br>Ringe, die in einem Körbchen liegen bleiben, zählen auch.' },
+    // --- Welt 7: Tiefsee (schwer) ---
+    { r: 8, s: 18, tol: 26, jet: 1.0, pegs: [[110, 165, { c: 0 }], [180, 185, { c: 1 }], [250, 165, { c: 2 }]], st: [17, 34] },
+    { r: 8, s: 17, tol: 26, jet: 1.0, pegs: [[125, 165, { mv: [24, 0.6, 0] }], [235, 165, { mv: [24, 0.6, 3.14] }]], obs: [[16, 430, 100, 385], [344, 430, 260, 385]], st: [17, 34] },
+    { r: 8, s: 17, tol: 25, jet: 1.0, pegs: [[180, 175], [0, 100, { hook: 'L', y: 260, ang: 34 }], [0, 100, { hook: 'R', y: 260, ang: 34 }]], cur: [30, 10], st: [17, 34] },
+    { r: 8, s: 17, tol: 25, jet: 1.0, pegs: [[125, 160, { c: 0 }], [235, 160, { c: 1 }]], bsk: [[180, 300, 66]], st: [17, 34] },
+    { r: 9, s: 17, tol: 25, jet: 1.0, pegs: [[110, 155], [180, 175, { mv: [28, 0.5, 0] }], [250, 155]], cur: [32, 10], st: [19, 38] },
+    // --- Welt 8: Lavahöhle (schwer) ---
+    { r: 9, s: 17, tol: 24, jet: 1.0, pegs: [[110, 160, { c: 0 }], [180, 175, { c: 1 }], [250, 160, { c: 2 }]], obs: [[16, 430, 100, 390], [344, 430, 260, 390]], st: [19, 38] },
+    { r: 9, s: 17, tol: 24, jet: 1.0, pegs: [[125, 160, { mv: [24, 0.55, 0] }], [235, 160, { mv: [24, 0.55, 1.6] }]], cur: [34, 9], st: [19, 38] },
+    { r: 9, s: 17, tol: 24, jet: 1.0, pegs: [[125, 160, { c: 0 }], [235, 160, { c: 1 }], [0, 100, { hook: 'L', y: 270, ang: 33, c: 0 }], [0, 100, { hook: 'R', y: 270, ang: 33, c: 1 }]], st: [19, 38] },
+    { r: 10, s: 17, tol: 23, jet: 1.0, pegs: [[110, 155, { mv: [16, 0.6, 0] }], [180, 170, { mv: [22, 0.5, 2] }], [250, 155, { mv: [16, 0.6, 4] }]], obs: [[180, 360, 150, 335], [180, 360, 210, 335]], st: [21, 42] },
+    { r: 10, s: 17, tol: 23, jet: 1.0, pegs: [[110, 155, { c: 0 }], [180, 170, { c: 1 }], [250, 155, { c: 2 }]], cur: [34, 10], st: [21, 42] },
+    // --- Welt 9: Weltraum-Tank (schwer) ---
+    { r: 10, s: 16, tol: 23, jet: 1.0, pegs: [[125, 155], [235, 155]], bsk: [[180, 290, 62]], obs: [[16, 440, 95, 400], [344, 440, 265, 400]], st: [21, 42] },
+    { r: 10, s: 16, tol: 22, jet: 1.0, pegs: [[125, 155, { c: 0, mv: [20, 0.55, 0] }], [235, 155, { c: 1, mv: [20, 0.55, 3.14] }]], st: [21, 42] },
+    { r: 10, s: 16, tol: 22, jet: 1.0, pegs: [[180, 165, { mv: [30, 0.5, 0] }], [0, 105, { hook: 'L', y: 270, ang: 34 }], [0, 105, { hook: 'R', y: 270, ang: 34 }]], cur: [34, 9], st: [21, 42] },
+    { r: 11, s: 16, tol: 22, jet: 1.0, pegs: [[110, 150, { c: 0 }], [180, 165, { c: 1 }], [250, 150, { c: 2 }]], obs: [[180, 370, 150, 345], [180, 370, 210, 345]], cur: [28, 11], st: [23, 46] },
+    { r: 11, s: 16, tol: 22, jet: 1.0, pegs: [[110, 150, { mv: [16, 0.6, 0] }], [180, 165], [250, 150, { mv: [16, 0.6, 3.14] }]], bsk: [[48, 300, 62], [312, 300, 62]], st: [23, 46] },
+    // --- Welt 10: Leuchtquallen-Nacht (sehr schwer) ---
+    { r: 11, s: 16, tol: 21, jet: 1.0, pegs: [[110, 150, { c: 0, mv: [14, 0.6, 0] }], [180, 165, { c: 1 }], [250, 150, { c: 2, mv: [14, 0.6, 3.14] }]], st: [24, 48] },
+    { r: 11, s: 16, tol: 21, jet: 1.0, pegs: [[125, 150], [235, 150], [0, 105, { hook: 'L', y: 280, ang: 34 }], [0, 105, { hook: 'R', y: 280, ang: 34 }]], obs: [[180, 380, 150, 355], [180, 380, 210, 355]], cur: [32, 10], st: [24, 48] },
+    { r: 12, s: 16, tol: 21, jet: 1.0, pegs: [[110, 150, { c: 0 }], [180, 165, { c: 1, mv: [22, 0.5, 0] }], [250, 150, { c: 2 }]], cur: [36, 9], st: [26, 52] },
+    { r: 12, s: 16, tol: 20, jet: 1.0, pegs: [[110, 150, { mv: [18, 0.55, 0] }], [180, 165, { mv: [18, 0.55, 2.1] }], [250, 150, { mv: [18, 0.55, 4.2] }]], obs: [[16, 440, 95, 400], [344, 440, 265, 400]], cur: [30, 10], st: [26, 52] },
+    { r: 12, s: 16, tol: 20, jet: 1.0, pegs: [[125, 150, { c: 0 }], [235, 150, { c: 1 }], [0, 105, { hook: 'L', y: 280, ang: 34, c: 2 }], [0, 105, { hook: 'R', y: 280, ang: 34, c: 2 }]], cur: [34, 10], st: [26, 52] },
+  ];
+
+  /* ---------- Zufallszahlen (deterministisch, Zustand in der Welt) ---------- */
+  function rnd(wd) {
+    let t = (wd.seed = (wd.seed + 0x6D2B79F5) | 0);
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+
+  /* ---------- Welt erzeugen ---------- */
+  function seg(list, ax, ay, bx, by, r, kind) {
+    const s = { ax, ay, bx, by, r, kind };
+    list.push(s); return s;
+  }
+
+  function createWorld(levelIndex, seed) {
+    const def = LEVELS[levelIndex];
+    const wd = {
+      li: levelIndex, def, t: 0, seed: (seed | 0) || (levelIndex * 7919 + 17),
+      rings: [], blobs: [], statics: [], pegs: [], baskets: [],
+      jets: [mkJet(), mkJet()], presses: 0, tilt: 0, winT: 0, won: false,
+      landed: 0, events: [], tol: def.tol * DEG,
+    };
+    const S = wd.statics;
+    seg(S, 0, -50, 0, H + 50, 0, 'wall');
+    seg(S, W, -50, W, H + 50, 0, 'wall');
+    seg(S, -50, H, W + 50, H, 0, 'wall');
+    for (let i = 1; i < FLOOR.length; i++) seg(S, FLOOR[i - 1][0], FLOOR[i - 1][1], FLOOR[i][0], FLOOR[i][1], 0, 'floor');
+    for (const o of def.obs || []) seg(S, o[0], o[1], o[2], o[3], 5, 'obs');
+    for (const b of def.bsk || []) {
+      const [x, y, w] = b, h = 26;
+      wd.baskets.push({ x, y, w, h });
+      seg(S, x - w / 2, y + h, x - w / 2, y, 3, 'bsk');
+      seg(S, x - w / 2, y, x + w / 2, y, 3, 'bsk');
+      seg(S, x + w / 2, y, x + w / 2, y + h, 3, 'bsk');
+      seg(S, x, y - 3, x, floorY(x) - 4, 3, 'pole');
+    }
+    // Stäbe & Haken
+    for (const p of def.pegs) {
+      const o = p[2] || {};
+      const peg = {
+        x0: p[0], len: p[1], r: 4, c: o.c === undefined ? -1 : o.c,
+        amp: o.mv ? o.mv[0] : 0, spd: o.mv ? o.mv[1] : 0, ph: o.mv ? (o.mv[2] || 0) : 0,
+        hook: o.hook || null, hy: o.y || 0, ang: 0,
+        bx: 0, by: 0, tx: 0, ty: 0, dx: 0, dy: 1, vx: 0, vy: 0,
+      };
+      if (peg.hook) peg.ang = (peg.hook === 'L' ? 1 : -1) * (o.ang || 35) * DEG;
+      wd.pegs.push(peg);
+    }
+    updatePegs(wd);
+    // Ringe: liegen anfangs verteilt in den beiden Düsen-Mulden
+    const nCol = new Set(wd.pegs.filter(p => p.c >= 0).map(p => p.c)).size;
+    const colors = [...new Set(wd.pegs.filter(p => p.c >= 0).map(p => p.c))];
+    for (let i = 0; i < def.r; i++) {
+      const side = i % 2, row = (i / 2) | 0;
+      const L = def.s;
+      const r = {
+        x: (side ? 290 : 70) + (rnd(wd) - 0.5) * 40 + (row % 2 ? 10 : -10) * (side ? -1 : 1),
+        y: 24 + row * 24 + rnd(wd) * 6,
+        a: (rnd(wd) - 0.5) * 0.8, vx: 0, vy: 0, w: 0,
+        L, m: 1, I: L * L * 0.8,
+        c: nCol ? colors[i % nCol] : -1,   // Farbe nur wenn das Level Farben nutzt
+        deco: i,                           // Farbe (kosmetisch)
+        th: -1, restT: 0, landed: false, rejT: 0,
+      };
+      wd.rings.push(r);
+    }
+    // Ringe zur Ruhe kommen lassen (unsichtbar), damit das Level ruhig startet
+    for (let i = 0; i < 360; i++) step(wd, true);
+    wd.t = 0; wd.events.length = 0; wd.winT = 0;
+    return wd;
+  }
+
+  function mkJet() { return { held: false, rel: false, holdT: 0, out: 0, acc: 0 }; }
+
+  /* ---------- Eingabe-Schnittstelle ---------- */
+  function press(wd, i) {
+    const j = wd.jets[i];
+    if (j.held && !j.rel) return;
+    j.held = true; j.rel = false; j.holdT = 0;
+    wd.presses++;
+    wd.events.push({ type: 'press', i });
+  }
+  function release(wd, i) { const j = wd.jets[i]; if (j.held) j.rel = true; }
+
+  /* ---------- Stäbe bewegen (kinematisch) ---------- */
+  function updatePegs(wd) {
+    const t = wd.t;
+    for (const p of wd.pegs) {
+      if (p.hook) {
+        p.bx = p.hook === 'L' ? 0 : W; p.by = p.hy;
+        p.dx = Math.sin(p.ang); p.dy = Math.cos(p.ang);
+        p.vx = p.vy = 0;
+      } else {
+        const x = p.x0 + p.amp * Math.sin(p.spd * t + p.ph);
+        p.vx = p.amp * p.spd * Math.cos(p.spd * t + p.ph);
+        const fy = floorY(x);
+        p.vy = (floorY(x + 0.5) - floorY(x - 0.5)) * p.vx;
+        p.bx = x; p.by = fy - 2; p.dx = 0; p.dy = 1;
+      }
+      p.tx = p.bx + p.dx * p.len; p.ty = p.by + p.dy * p.len;
+    }
+  }
+
+  /* ---------- Wasserstrahlen ---------- */
+  function stepJets(wd) {
+    for (let i = 0; i < 2; i++) {
+      const j = wd.jets[i];
+      let target = 0;
+      if (j.held) {
+        j.holdT += DT;
+        target = P.jetMin + (1 - P.jetMin) * Math.min(1, j.holdT / P.jetRampT);
+        if (j.rel && j.holdT >= P.minHold) { j.held = false; j.rel = false; }
+      }
+      const rate = target > j.out ? P.jetRise : P.jetFall;
+      j.out += (target - j.out) * Math.min(1, rate * DT);
+      if (j.out < 0.004) j.out = 0;
+      if (j.out > 0.03) {
+        j.acc += P.spawnRate * DT;
+        while (j.acc >= 1) { j.acc -= 1; spawnBlob(wd, i, j.out); }
+      }
+    }
+  }
+  function spawnBlob(wd, i, out) {
+    if (wd.blobs.length > 420) return;
+    const n = NOZZLES[i];
+    const ang = n.dir + (rnd(wd) + rnd(wd) - 1) * P.jetCone * 1.6;
+    const sp = P.jetV * wd.def.jet * out * (0.85 + 0.3 * rnd(wd));
+    wd.blobs.push({ x: n.x + (rnd(wd) - 0.5) * 10, y: n.y + 6, vx: Math.sin(ang) * sp, vy: Math.cos(ang) * sp, r: 18, age: 0 });
+  }
+  // Wasserpakete ("Blobs"): tragen Impuls, breiten sich aus, werden langsamer
+  function stepBlobs(wd) {
+    const B = wd.blobs, S = wd.statics;
+    const damp = Math.exp(-P.blobDamp * DT);
+    let k = 0;
+    for (let i = 0; i < B.length; i++) {
+      const b = B[i];
+      b.x += b.vx * DT; b.y += b.vy * DT; b.age += DT;
+      b.vx *= damp; b.vy *= damp;
+      const sp = Math.abs(b.vx) + Math.abs(b.vy);
+      b.r += (P.blobGrow + 0.03 * sp) * DT;
+      // Wände/Decke: Strömung umlenken
+      if (b.x < 6) { b.x = 6; b.vx = Math.abs(b.vx) * 0.4; }
+      if (b.x > W - 6) { b.x = W - 6; b.vx = -Math.abs(b.vx) * 0.4; }
+      if (b.y > H - 8) { b.y = H - 8; b.vx += (b.vx >= 0 ? 1 : -1) * Math.abs(b.vy) * 0.35; b.vy = -Math.abs(b.vy) * 0.15; }
+      // Hindernisse/Körbchen lenken Wasser ab (Normalanteil wird entfernt)
+      for (let s = 0; s < S.length; s++) {
+        const q = S[s];
+        if (q.kind === 'wall' || q.kind === 'floor') continue;
+        ptSeg(b.x, b.y, q.ax, q.ay, q.bx, q.by);
+        const dx = b.x - PS.x, dy = b.y - PS.y, d2 = dx * dx + dy * dy, rr = q.r + 6;
+        if (d2 < rr * rr) {
+          const d = Math.sqrt(d2) || 1e-6, nx = dx / d, ny = dy / d;
+          const vn = b.vx * nx + b.vy * ny;
+          if (vn < 0) { b.vx -= vn * nx * 1.0; b.vy -= vn * ny * 1.0; }
+          b.x = PS.x + nx * rr; b.y = PS.y + ny * rr;
+        }
+      }
+      if (sp > 34 && b.age < 3.2) B[k++] = b;
+    }
+    B.length = k;
+  }
+
+  /* Wassergeschwindigkeit an einem Punkt: gewichtetes Mittel der Blobs + Strömung + Neigung */
+  const WV = { x: 0, y: 0 };
+  function waterVel(wd, x, y) {
+    let sx = 0, sy = 0, sw = 0;
+    const B = wd.blobs;
+    for (let i = 0; i < B.length; i++) {
+      const b = B[i];
+      const dx = x - b.x, dy = y - b.y, r2 = b.r * b.r, d2 = dx * dx + dy * dy;
+      if (d2 < r2) { const q = 1 - d2 / r2, w = q * q; sx += w * b.vx; sy += w * b.vy; sw += w; }
+    }
+    const n = sw > 1 ? sw : 1;
+    WV.x = sx / n + currentAt(wd, y) + wd.tilt * P.tiltV;
+    WV.y = sy / n;
+    return WV;
+  }
+  function currentAt(wd, y) {
+    const c = wd.def.cur;
+    if (!c) return 0;
+    return c[0] * Math.sin(2 * Math.PI * wd.t / c[1]) * (0.65 + 0.35 * Math.sin(y * 0.011 + wd.t * 0.37));
+  }
+
+  /* ---------- Geometrie-Helfer (ohne Allokation) ---------- */
+  const PS = { x: 0, y: 0, t: 0 };
+  function ptSeg(px, py, ax, ay, bx, by) {
+    const ex = bx - ax, ey = by - ay, l2 = ex * ex + ey * ey;
+    let t = l2 > 0 ? ((px - ax) * ex + (py - ay) * ey) / l2 : 0;
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    PS.x = ax + ex * t; PS.y = ay + ey * t; PS.t = t;
+  }
+  // Nächste Punkte zweier Strecken (nach Ericson, "Real-Time Collision Detection")
+  const SS = { ax: 0, ay: 0, bx: 0, by: 0 };
+  function segSeg(p1x, p1y, q1x, q1y, p2x, p2y, q2x, q2y) {
+    const d1x = q1x - p1x, d1y = q1y - p1y, d2x = q2x - p2x, d2y = q2y - p2y;
+    const rx = p1x - p2x, ry = p1y - p2y;
+    const a = d1x * d1x + d1y * d1y, e = d2x * d2x + d2y * d2y, f = d2x * rx + d2y * ry;
+    let s, t;
+    if (a <= 1e-9 && e <= 1e-9) { s = t = 0; }
+    else if (a <= 1e-9) { s = 0; t = clamp01(f / e); }
+    else {
+      const c = d1x * rx + d1y * ry;
+      if (e <= 1e-9) { t = 0; s = clamp01(-c / a); }
+      else {
+        const b = d1x * d2x + d1y * d2y, den = a * e - b * b;
+        s = den > 1e-9 ? clamp01((b * f - c * e) / den) : 0;
+        t = (b * s + f) / e;
+        if (t < 0) { t = 0; s = clamp01(-c / a); }
+        else if (t > 1) { t = 1; s = clamp01((b - c) / a); }
+      }
+    }
+    SS.ax = p1x + d1x * s; SS.ay = p1y + d1y * s;
+    SS.bx = p2x + d2x * t; SS.by = p2y + d2y * t;
+  }
+  function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+
+  /* ---------- Kontaktauflösung (Impulse + Positionskorrektur) ---------- */
+  // Ring gegen statisches/kinematisches Objekt; n zeigt vom Objekt zum Ring
+  function resolveStatic(r, px, py, nx, ny, pen, kvx, kvy, mu) {
+    const corr = Math.max(pen - 0.02, 0) * 0.85;
+    r.x += nx * corr; r.y += ny * corr;
+    const rx = px - r.x, ry = py - r.y;
+    const relx = r.vx - r.w * ry - kvx, rely = r.vy + r.w * rx - kvy;
+    const vn = relx * nx + rely * ny;
+    if (vn >= 0) return;
+    const rn = rx * ny - ry * nx;
+    const kn = 1 / r.m + rn * rn / r.I;
+    const jn = -(1 + (vn < -40 ? P.e : 0)) * vn / kn;
+    r.vx += jn * nx / r.m; r.vy += jn * ny / r.m; r.w += rn * jn / r.I;
+    const tx = -ny, ty = nx;
+    const vt = relx * tx + rely * ty;
+    const rt = rx * ty - ry * tx;
+    const kt = 1 / r.m + rt * rt / r.I;
+    let jt = -vt / kt; const lim = mu * jn;
+    jt = jt > lim ? lim : jt < -lim ? -lim : jt;
+    r.vx += jt * tx / r.m; r.vy += jt * ty / r.m; r.w += rt * jt / r.I;
+  }
+  // Ring gegen Ring; n zeigt von B nach A
+  function resolvePair(A, B, px, py, nx, ny, pen) {
+    const corr = Math.max(pen - 0.02, 0) * 0.45;
+    A.x += nx * corr; A.y += ny * corr; B.x -= nx * corr; B.y -= ny * corr;
+    const ax = px - A.x, ay = py - A.y, bx = px - B.x, by = py - B.y;
+    const relx = (A.vx - A.w * ay) - (B.vx - B.w * by);
+    const rely = (A.vy + A.w * ax) - (B.vy + B.w * bx);
+    const vn = relx * nx + rely * ny;
+    if (vn >= 0) return;
+    const rnA = ax * ny - ay * nx, rnB = bx * ny - by * nx;
+    const kn = 1 / A.m + 1 / B.m + rnA * rnA / A.I + rnB * rnB / B.I;
+    const jn = -(1 + (vn < -40 ? P.e : 0)) * vn / kn;
+    A.vx += jn * nx; A.vy += jn * ny; A.w += rnA * jn / A.I;
+    B.vx -= jn * nx; B.vy -= jn * ny; B.w -= rnB * jn / B.I;
+    const tx = -ny, ty = nx, vt = relx * tx + rely * ty;
+    const rtA = ax * ty - ay * tx, rtB = bx * ty - by * tx;
+    const kt = 1 / A.m + 1 / B.m + rtA * rtA / A.I + rtB * rtB / B.I;
+    let jt = -vt / kt; const lim = P.mu * jn;
+    jt = jt > lim ? lim : jt < -lim ? -lim : jt;
+    A.vx += jt * tx; A.vy += jt * ty; A.w += rtA * jt / A.I;
+    B.vx -= jt * tx; B.vy -= jt * ty; B.w -= rtB * jt / B.I;
+  }
+
+  // Ring als Kapsel (Strecke zwischen den Schlauch-Mitten, Radius rb) gegen Strecke
+  function ringVsSeg(r, ux, uy, ax, ay, bx, by, sr, kvx, kvy, mu) {
+    const L = r.L;
+    segSeg(r.x - ux * L, r.y - uy * L, r.x + ux * L, r.y + uy * L, ax, ay, bx, by);
+    let dx = SS.ax - SS.bx, dy = SS.ay - SS.by;
+    const rr = P.rb + sr, d2 = dx * dx + dy * dy;
+    if (d2 >= rr * rr) return false;
+    let d = Math.sqrt(d2), nx, ny;
+    if (d < 1e-6) { // tief eingedrungen: Normale senkrecht zur Strecke Richtung Ring
+      const ex = bx - ax, ey = by - ay, el = Math.hypot(ex, ey) || 1;
+      nx = -ey / el; ny = ex / el;
+      if ((r.x - ax) * nx + (r.y - ay) * ny < 0) { nx = -nx; ny = -ny; }
+    } else { nx = dx / d; ny = dy / d; }
+    resolveStatic(r, SS.bx + nx * sr, SS.by + ny * sr, nx, ny, rr - d, kvx, kvy, mu);
+    return true;
+  }
+  // Einzelner Ring-Schlauch (Kreis) gegen Strecke – für aufgefädelte Ringe am Stab
+  function tubeVsSeg(r, cx, cy, ax, ay, bx, by, sr, kvx, kvy, mu) {
+    ptSeg(cx, cy, ax, ay, bx, by);
+    const dx = cx - PS.x, dy = cy - PS.y, rr = P.rb + sr, d2 = dx * dx + dy * dy;
+    if (d2 >= rr * rr) return;
+    const d = Math.sqrt(d2) || 1e-6;
+    const nx = dx / d, ny = dy / d;
+    resolveStatic(r, PS.x + nx * sr, PS.y + ny * sr, nx, ny, rr - d, kvx, kvy, mu);
+  }
+
+  /* ---------- Auffädel-Logik ---------- */
+  // Prüft vor den Kollisionen, ob ein Ring über eine Stabspitze sinkt.
+  function threadCheck(wd, r, ux, uy) {
+    const nx = -uy, ny = ux;
+    for (let i = 0; i < wd.pegs.length; i++) {
+      const p = wd.pegs[i];
+      if (r.th === i) {
+        // Abfädeln: Ringebene liegt oberhalb der Spitze, oder Ring ist seitlich weg
+        const den = p.dx * nx + p.dy * ny;
+        const s = Math.abs(den) > 0.2 ? ((r.x - p.bx) * nx + (r.y - p.by) * ny) / den : 1e9;
+        const ox = r.x - p.bx, oy = r.y - p.by, along = ox * p.dx + oy * p.dy;
+        const perp = Math.abs(ox * p.dy - oy * p.dx);
+        if (s > p.len + P.rb + p.r + 1 || perp > r.L + 4 || along < -20) {
+          r.th = -1; wd.events.push({ type: 'off', x: r.x, y: r.y });
+        }
+        continue;
+      }
+      if (r.th >= 0) continue;
+      const tx = p.tx - r.x, ty = p.ty - r.y;
+      const lx = tx * ux + ty * uy, ly = tx * nx + ty * ny;
+      const hole = r.L - P.rb - p.r;
+      if (Math.abs(lx) < hole && Math.abs(ly) < P.rb + p.r + 1.5) {
+        const tilt = Math.asin(Math.min(1, Math.abs(ux * p.dx + uy * p.dy)));
+        const along = (r.x - p.tx) * p.dx + (r.y - p.ty) * p.dy; // >0: Ring über der Spitze
+        const vrel = (r.vx - p.vx) * p.dx + (r.vy - p.vy) * p.dy;
+        const colorOk = p.c < 0 || p.c === r.c;
+        if (tilt < wd.tol && colorOk && along > -P.rb && vrel < 40) {
+          r.th = i; r.restT = 0;
+          wd.events.push({ type: 'thread', x: p.tx, y: p.ty, i });
+        } else if (!colorOk || tilt >= wd.tol) {
+          // Abgewiesen: leichter Schubs, damit der Ring nicht auf der Spitze balanciert
+          r.vx -= ux * Math.sign(lx || 1) * 60 * DT; r.vy -= uy * Math.sign(lx || 1) * 60 * DT;
+          r.w += (lx > 0 ? -1 : 1) * 1.2 * DT * 8;
+          if (r.rejT <= 0) { wd.events.push({ type: colorOk ? 'bonk' : 'reject', x: p.tx, y: p.ty }); r.rejT = 0.6; }
+        }
+      }
+    }
+  }
+
+  const SAMPLE = [-1, -0.5, 0, 0.5, 1];
+  /* ---------- Ein Physik-Schritt ---------- */
+  function step(wd, settle) {
+    wd.t += DT;
+    updatePegs(wd);
+    stepJets(wd);
+    stepBlobs(wd);
+    const R = wd.rings, n = R.length;
+    // 1) Kräfte: Schwerkraft/Auftrieb, Wasserwiderstand, Strömung, Flattern
+    for (let i = 0; i < n; i++) {
+      const r = R[i];
+      const ux = Math.cos(r.a), uy = Math.sin(r.a), L = r.L;
+      // Wasser wirkt an 5 Punkten entlang des Rings (von der Seite gesehen ist der
+      // Torus über die ganze Breite "Material") -> ungleichmäßige Strömung dreht den Ring
+      let fx = 0, fy = -P.g * r.m, tq = 0, wsx = 0, wsy = 0;
+      const k = P.kLin * 0.2 * r.m;
+      for (let q = 0; q < 5; q++) {
+        const o = SAMPLE[q] * L;
+        const px = r.x + ux * o, py = r.y + uy * o;
+        const w = waterVel(wd, px, py);
+        const vpx = r.vx - r.w * uy * o, vpy = r.vy + r.w * ux * o;
+        const qx = k * (w.x - vpx), qy = k * (w.y - vpy);
+        fx += qx; fy += qy; tq += o * (ux * qy - uy * qx);
+        wsx += w.x; wsy += w.y;
+      }
+      const w1x = wsx * 0.2, w1y = wsy * 0.2, w2x = w1x, w2y = w1y;
+      const relx = r.vx - (w1x + w2x) * 0.5, rely = r.vy - (w1y + w2y) * 0.5;
+      const rs = Math.hypot(relx, rely);
+      fx -= P.kQuad * rs * relx; fy -= P.kQuad * rs * rely;
+      // Flattern: Scheibe stellt sich quer zur relativen Anströmung
+      const dot = ux * relx + uy * rely, crs = ux * rely - uy * relx;
+      tq += -P.flatten * r.I * dot * crs;
+      tq -= P.kAng * r.I * r.w;
+      r.vx += fx / r.m * DT; r.vy += fy / r.m * DT; r.w += tq / r.I * DT;
+      const sp = Math.hypot(r.vx, r.vy);
+      if (sp > P.maxV) { r.vx *= P.maxV / sp; r.vy *= P.maxV / sp; }
+      if (r.w > P.maxW) r.w = P.maxW; else if (r.w < -P.maxW) r.w = -P.maxW;
+      r.ox = r.x; r.oy = r.y; r.oa = r.a;   // für die Ruhe-Erkennung (tatsächliche Bewegung)
+      r.x += r.vx * DT; r.y += r.vy * DT; r.a += r.w * DT;
+      if (r.a > Math.PI) r.a -= 2 * Math.PI; else if (r.a < -Math.PI) r.a += 2 * Math.PI;
+      if (r.rejT > 0) r.rejT -= DT;
+    }
+    // 2) Auffädeln prüfen
+    for (let i = 0; i < n; i++) { const r = R[i]; threadCheck(wd, r, Math.cos(r.a), Math.sin(r.a)); }
+    // 3) Kollisionen (mehrere Iterationen für stabile Stapel)
+    const S = wd.statics;
+    for (let it = 0; it < P.iters; it++) {
+      for (let i = 0; i < n; i++) {
+        const r = R[i];
+        const ux = Math.cos(r.a), uy = Math.sin(r.a);
+        for (let s = 0; s < S.length; s++) {
+          const q = S[s];
+          ringVsSeg(r, ux, uy, q.ax, q.ay, q.bx, q.by, q.r, 0, 0, q.kind === 'floor' ? P.muFloor : P.mu);
+        }
+        for (let pi = 0; pi < wd.pegs.length; pi++) {
+          const p = wd.pegs[pi];
+          const bx = p.bx - p.dx * 12, by = p.by - p.dy * 12; // Stab etwas im Boden verankert
+          if (r.th === pi) {
+            const L = r.L;
+            tubeVsSeg(r, r.x + ux * L, r.y + uy * L, bx, by, p.tx, p.ty, p.r, p.vx, p.vy, P.muPeg);
+            tubeVsSeg(r, r.x - ux * L, r.y - uy * L, bx, by, p.tx, p.ty, p.r, p.vx, p.vy, P.muPeg);
+          } else {
+            ringVsSeg(r, ux, uy, bx, by, p.tx, p.ty, p.r, p.vx, p.vy, 0.1);
+          }
+        }
+      }
+      for (let i = 0; i < n; i++) {
+        const A = R[i];
+        const aux = Math.cos(A.a) * A.L, auy = Math.sin(A.a) * A.L;
+        for (let j = i + 1; j < n; j++) {
+          const B = R[j];
+          const ddx = A.x - B.x, ddy = A.y - B.y, lim = A.L + B.L + 2 * P.rb;
+          if (ddx * ddx + ddy * ddy > lim * lim) continue;
+          const bux = Math.cos(B.a) * B.L, buy = Math.sin(B.a) * B.L;
+          segSeg(A.x - aux, A.y - auy, A.x + aux, A.y + auy, B.x - bux, B.y - buy, B.x + bux, B.y + buy);
+          let dx = SS.ax - SS.bx, dy = SS.ay - SS.by;
+          const d2 = dx * dx + dy * dy, rr = 2 * P.rb;
+          if (d2 >= rr * rr) continue;
+          let d = Math.sqrt(d2), nx, ny;
+          if (d < 1e-6) { nx = 0; ny = A.y >= B.y ? 1 : -1; } else { nx = dx / d; ny = dy / d; }
+          resolvePair(A, B, SS.bx + nx * P.rb, SS.by + ny * P.rb, nx, ny, rr - d);
+        }
+      }
+    }
+    // Notbremse: nichts darf den Wasserraum verlassen
+    for (let i = 0; i < n; i++) {
+      const r = R[i];
+      if (r.x < 4) { r.x = 4; r.vx = Math.abs(r.vx) * 0.3; }
+      if (r.x > W - 4) { r.x = W - 4; r.vx = -Math.abs(r.vx) * 0.3; }
+      if (r.y > H - 4) { r.y = H - 4; r.vy = -Math.abs(r.vy) * 0.3; }
+      if (r.y < floorY(r.x) - 2) { r.y = floorY(r.x) + 6; r.vy = Math.abs(r.vy) * 0.3; }
+    }
+    if (settle) return;
+    // 4) Gelandet? (aufgefädelt und unten zur Ruhe gekommen, oder ruhig im Körbchen)
+    // Ruhe = geglättete tatsächliche Verschiebung (relativ zum Stab), nicht die Solver-Geschwindigkeit
+    let landed = 0;
+    for (let i = 0; i < n; i++) {
+      const r = R[i];
+      let mx = r.x - r.ox, my = r.y - r.oy;
+      if (r.th >= 0) { const p = wd.pegs[r.th]; mx -= p.vx * DT; my -= p.vy * DT; }
+      let da = r.a - r.oa; if (da > Math.PI) da -= 2 * Math.PI; else if (da < -Math.PI) da += 2 * Math.PI;
+      const mv = Math.hypot(mx, my) / DT + Math.abs(da) / DT * r.L * 0.5;
+      r.ms = (r.ms || 0) + (mv - (r.ms || 0)) * 0.06;
+      let ok = false;
+      if (r.th >= 0) {
+        const p = wd.pegs[r.th];
+        const along = (r.x - p.bx) * p.dx + (r.y - p.by) * p.dy;
+        ok = along < p.len - P.rb * 1.6 && r.ms < 10;
+      } else {
+        for (const b of wd.baskets) {
+          if (Math.abs(r.x - b.x) < b.w / 2 && r.y > b.y && r.y < b.y + b.h + 6 && r.ms < 10) { ok = true; break; }
+        }
+      }
+      r.restT = ok ? r.restT + DT : 0;
+      const was = r.landed;
+      r.landed = r.restT > 0.35;
+      if (r.landed && !was) wd.events.push({ type: 'land', x: r.x, y: r.y });
+      if (r.landed) landed++;
+    }
+    wd.landed = landed;
+    if (!wd.won) {
+      wd.winT = landed === n ? wd.winT + DT : 0;
+      if (wd.winT > 0.7) { wd.won = true; wd.events.push({ type: 'win' }); }
+    }
+    if (wd.events.length > 200) wd.events.splice(0, wd.events.length - 200);
+  }
+
+  /* Kopie des veränderlichen Zustands (für den Test-Bot / Vorausschau) */
+  function clone(wd) {
+    const c = Object.assign({}, wd);
+    c.rings = wd.rings.map(r => Object.assign({}, r));
+    c.blobs = wd.blobs.map(b => Object.assign({}, b));
+    c.jets = wd.jets.map(j => Object.assign({}, j));
+    c.pegs = wd.pegs.map(p => Object.assign({}, p));
+    c.events = [];
+    return c;
+  }
+
+  return { W, H, DT, P, LEVELS, NOZZLES, FLOOR, floorY, createWorld, step, press, release, clone, waterVel, currentAt };
+})();
+// ===== SIM END =====
+
+/* =====================================================================
+   2. THEMES – 10 Themenwelten zu je 5 Leveln
+   ===================================================================== */
+const MECH_COLORS = ['#ff3b4e', '#2f7bff', '#ffd21f', '#2ecc71']; // Spielmechanik-Farben (gut unterscheidbar)
+const MECH_NAMES = ['Rot', 'Blau', 'Gelb', 'Grün'];
+const THEMES = [
+  { id: 'bath',  name: 'Badewanne',     casing: '#5ec8f2', water: ['#dff8ff', '#79cfee'], peg: '#ffffff', btn: '#ff5d8f', dark: false,
+    rings: ['#ff5d8f', '#ffc93c', '#3ec1d3', '#7bd389', '#ff9f43', '#a29bfe'] },
+  { id: 'aqua',  name: 'Aquarium',      casing: '#2e9d5c', water: ['#b6eef5', '#2a86ab'], peg: '#f6f6f6', btn: '#ffb703', dark: false,
+    rings: ['#ff6b6b', '#ffd93d', '#ffffff', '#ff9ff3', '#feca57', '#48dbfb'] },
+  { id: 'pond',  name: 'Seerosenteich', casing: '#7a9a3a', water: ['#c9e3a0', '#3d6b3a'], peg: '#f3ead2', btn: '#e86fa6', dark: false,
+    rings: ['#ff8fb8', '#fff275', '#ffffff', '#ffa94d', '#c084fc', '#7ee8fa'] },
+  { id: 'reef',  name: 'Korallenriff',  casing: '#ff7f6e', water: ['#8ff3e9', '#0a86ad'], peg: '#fff4e6', btn: '#ff4f81', dark: false,
+    rings: ['#ffd23f', '#ff4f81', '#9b5de5', '#00f5d4', '#fee440', '#f15bb5'] },
+  { id: 'retro', name: 'Retro 80er',    casing: '#ff3fa4', water: ['#c08bff', '#2c0f5e'], peg: '#e0fbff', btn: '#00e5ff', dark: true,
+    rings: ['#00e5ff', '#fffb00', '#ff6ad5', '#39ff14', '#ff9100', '#ffffff'] },
+  { id: 'ice',   name: 'Eiswasser',     casing: '#c9d9ea', water: ['#f4fdff', '#86c9e8'], peg: '#ffffff', btn: '#4a7dff', dark: false,
+    rings: ['#ff5c8a', '#4a7dff', '#7b61ff', '#00b894', '#ff9f1c', '#e84393'] },
+  { id: 'deep',  name: 'Tiefsee',       casing: '#26365e', water: ['#1f5797', '#03081a'], peg: '#cfe8ff', btn: '#ff7a3d', dark: true,
+    rings: ['#ff7a3d', '#4df3ff', '#ffe066', '#ff5ec4', '#9dff6a', '#ffffff'] },
+  { id: 'lava',  name: 'Lavahöhle',     casing: '#5b2c1c', water: ['#ff9c55', '#3e0904'], peg: '#ffe2c2', btn: '#ff5a1f', dark: true,
+    rings: ['#ffe14d', '#ffffff', '#ff9b3d', '#7df9ff', '#ff4d6d', '#c6ff00'] },
+  { id: 'space', name: 'Weltraum-Tank', casing: '#b9c1d3', water: ['#2d2468', '#04030e'], peg: '#e8edff', btn: '#7c5cff', dark: true,
+    rings: ['#ffd166', '#06d6a0', '#ef476f', '#4cc9f0', '#f72585', '#ffffff'] },
+  { id: 'jelly', name: 'Leuchtquallen-Nacht', casing: '#1d2748', water: ['#1a447a', '#030714'], peg: '#e6f0ff', btn: '#c86bff', dark: true,
+    rings: ['#c86bff', '#5ef2ff', '#ff6bd6', '#b6ff5e', '#ffd36b', '#ffffff'] },
+];
+
+/* ---------- Farb-Helfer ---------- */
+function hexToHsl(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  let r = (n >> 16 & 255) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+  let h = 0, s = 0; const l = (mx + mn) / 2;
+  if (mx !== mn) {
+    const d = mx - mn;
+    s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+    h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    h *= 60;
+  }
+  return [h, s * 100, l * 100];
+}
+function hsl(h, s, l, a) {
+  h = ((h % 360) + 360) % 360; s = Math.max(0, Math.min(100, s)); l = Math.max(0, Math.min(100, l));
+  return a === undefined ? `hsl(${h.toFixed(1)},${s.toFixed(1)}%,${l.toFixed(1)}%)` : `hsla(${h.toFixed(1)},${s.toFixed(1)}%,${l.toFixed(1)}%,${a})`;
+}
+function shade(hex, dl, dh = 0, ds = 0, a) { const [h, s, l] = hexToHsl(hex); return hsl(h + dh, s + ds, l + dl, a); }
+
+/* Theme für ein Level: Welt-Grundfarben, je Level leicht im Farbton/Helligkeit variiert */
+function themeFor(li) {
+  const base = THEMES[Math.floor(li / 5)], v = li % 5;
+  const dh = (v - 2) * 9, dl = (v - 2) * 2.2;
+  return Object.assign({}, base, {
+    v, li,
+    waterTop: shade(base.water[0], dl, dh), waterBot: shade(base.water[1], dl * 0.6, dh),
+  });
+}
+
+/* Kleiner deterministischer Zufall für Deko */
+function mkRng(seed) {
+  let s = seed | 0;
+  return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), s | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+
+/* =====================================================================
+   3. AUDIO – alles per Web Audio API synthetisiert
+   ===================================================================== */
+const AudioFX = {
+  ctx: null, master: null, on: true, jet: [], unlocked: false,
+  unlock() {
+    try {
+      if (!this.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        const c = this.ctx = new AC();
+        this.master = c.createGain();
+        this.master.gain.value = this.on ? 0.8 : 0;
+        this.master.connect(c.destination);
+        const len = c.sampleRate * 2, buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
+        let b = 0;
+        for (let i = 0; i < len; i++) { b = 0.97 * b + 0.03 * (Math.random() * 2 - 1); d[i] = b * 4; } // gefiltertes Rauschen = Rauschen von Wasser
+        for (let i = 0; i < 2; i++) {
+          const src = c.createBufferSource(); src.buffer = buf; src.loop = true;
+          const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 400;
+          const g = c.createGain(); g.gain.value = 0;
+          let out = g;
+          if (c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = i ? 0.45 : -0.45; g.connect(p); out = p; }
+          src.connect(f); f.connect(g); out.connect(this.master);
+          src.start(0, i * 0.7);
+          this.jet.push({ g, f, lvl: 0 });
+        }
+      }
+      if (this.ctx.state === 'suspended') this.ctx.resume();
+      this.unlocked = true;
+    } catch (e) { /* Audio nicht verfügbar – Spiel läuft stumm weiter */ }
+  },
+  setOn(v) {
+    this.on = v;
+    if (this.master) this.master.gain.setTargetAtTime(v ? 0.8 : 0, this.ctx.currentTime, 0.02);
+  },
+  jetLevel(i, out) {
+    const j = this.jet[i]; if (!j || !this.on) return;
+    if (Math.abs(j.lvl - out) < 0.01) return;
+    j.lvl = out;
+    const t = this.ctx.currentTime;
+    j.g.gain.setTargetAtTime(out * 0.5, t, 0.05);
+    j.f.frequency.setTargetAtTime(250 + out * 1100, t, 0.06);
+  },
+  tone(f0, f1, dur, type, vol, delay = 0) {
+    if (!this.ctx || !this.on || this.ctx.state !== 'running') return;
+    const c = this.ctx, t = c.currentTime + delay;
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(this.master); o.start(t); o.stop(t + dur + 0.02);
+  },
+  bubble() { const f = 280 + Math.random() * 500; this.tone(f, f * (2 + Math.random()), 0.06 + Math.random() * 0.05, 'sine', 0.10); },
+  press() { this.tone(160, 90, 0.09, 'sine', 0.25); },
+  click() { this.tone(2200, 1500, 0.035, 'square', 0.07); this.tone(1100, 900, 0.07, 'triangle', 0.18, 0.01); },
+  land() { this.tone(520, 700, 0.09, 'triangle', 0.16); },
+  bonk() { this.tone(300, 220, 0.07, 'triangle', 0.12); },
+  reject() { this.tone(200, 120, 0.16, 'sawtooth', 0.08); },
+  win() { [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(f, f * 1.01, 0.22, 'triangle', 0.2, i * 0.1)); },
+  suspend() { try { if (this.ctx && this.ctx.state === 'running') this.ctx.suspend(); } catch (e) {} },
+  resume() { try { if (this.ctx && this.ctx.state === 'suspended' && this.unlocked) this.ctx.resume(); } catch (e) {} },
+};
+
+/* =====================================================================
+   4. RENDER – Canvas
+   ===================================================================== */
+const W = SIM.W, H = SIM.H;
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const VIEW = { dpr: 1, vw: 0, vh: 0, s: 1, ox: 0, oy: 0, frame: 10, safe: { t: 0, b: 0, l: 0, r: 0 }, btnY: 0, btnD: 112, btnLX: 0, btnRX: 0 };
+const bgCanvas = document.createElement('canvas'), bgCtx = bgCanvas.getContext('2d');
+const caseCanvas = document.createElement('canvas'), caseCtx = caseCanvas.getContext('2d');
+let cachesDirty = true;
+
+function readSafe() {
+  const cs = getComputedStyle(document.getElementById('safeProbe'));
+  return { t: parseFloat(cs.paddingTop) || 0, r: parseFloat(cs.paddingRight) || 0, b: parseFloat(cs.paddingBottom) || 0, l: parseFloat(cs.paddingLeft) || 0 };
+}
+
+/* Layout: Wasserfenster zwischen HUD und Knopfleiste einpassen */
+function layout() {
+  const vw = window.innerWidth, vh = window.innerHeight;
+  const dpr = Math.min(3, window.devicePixelRatio || 1);
+  const safe = readSafe();
+  const hudH = 54, ctrlH = Math.min(150, Math.max(120, vh * 0.17));
+  const top = safe.t + hudH, bottom = vh - safe.b - ctrlH;
+  const fr = 10;
+  const s = Math.max(0.3, Math.min((vw - safe.l - safe.r - 2 * fr - 12) / W, (bottom - top - 2 * fr) / H));
+  Object.assign(VIEW, { vw, vh, dpr, safe, s, frame: fr });
+  VIEW.ox = Math.round((vw - W * s) / 2);
+  VIEW.oy = Math.round(top + fr + ((bottom - top - 2 * fr) - H * s) / 2);
+  const winBottom = VIEW.oy + H * s + fr;
+  const avail = vh - safe.b - winBottom;
+  VIEW.btnD = Math.max(84, Math.min(116, avail - 14));
+  VIEW.btnY = winBottom + avail / 2;
+  const off = Math.min(vw * 0.29, 125);
+  VIEW.btnLX = vw / 2 - off; VIEW.btnRX = vw / 2 + off;
+  cv.width = Math.round(vw * dpr); cv.height = Math.round(vh * dpr);
+  bgCanvas.width = Math.ceil(W * s * dpr); bgCanvas.height = Math.ceil(H * s * dpr);
+  caseCanvas.width = cv.width; caseCanvas.height = cv.height;
+  for (const [id, x] of [['jetL', VIEW.btnLX], ['jetR', VIEW.btnRX]]) {
+    const el = document.getElementById(id);
+    el.style.width = el.style.height = VIEW.btnD + 'px';
+    el.style.left = (x - VIEW.btnD / 2) + 'px';
+    el.style.top = (VIEW.btnY - VIEW.btnD / 2) + 'px';
+  }
+  cachesDirty = true;
+}
+
+function roundRect(c, x, y, w, h, r, keepPath) {
+  if (!keepPath) c.beginPath();
+  c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
+}
+// Weltkoordinaten (y oben) -> Gerätepixel
+function worldTransform(c, onBg) {
+  const k = VIEW.s * VIEW.dpr;
+  if (onBg) c.setTransform(k, 0, 0, -k, 0, H * k);
+  else c.setTransform(k, 0, 0, -k, VIEW.ox * VIEW.dpr, (VIEW.oy + H * VIEW.s) * VIEW.dpr);
+}
+
+/* ---------- Gehäuse (einmal in Cache zeichnen) ---------- */
+function drawCasing(th) {
+  const c = caseCtx, d = VIEW.dpr, vw = VIEW.vw, vh = VIEW.vh;
+  c.setTransform(d, 0, 0, d, 0, 0);
+  c.clearRect(0, 0, vw, vh);
+  const wx = VIEW.ox, wy = VIEW.oy, ww = W * VIEW.s, wh = H * VIEW.s, fr = VIEW.frame;
+  // Kunststoffkörper mit Fensterausschnitt (evenodd)
+  const g = c.createLinearGradient(0, 0, vw, vh);
+  g.addColorStop(0, shade(th.casing, 12)); g.addColorStop(0.5, th.casing); g.addColorStop(1, shade(th.casing, -14));
+  c.fillStyle = g;
+  c.beginPath(); c.rect(0, 0, vw, vh);
+  roundRect(c, wx, wy, ww, wh, 16, true);
+  c.fill('evenodd');
+  // Glanzstreifen auf dem Kunststoff
+  const g2 = c.createLinearGradient(0, 0, 0, vh);
+  g2.addColorStop(0, 'rgba(255,255,255,0.22)'); g2.addColorStop(0.12, 'rgba(255,255,255,0)');
+  g2.addColorStop(0.85, 'rgba(0,0,0,0)'); g2.addColorStop(1, 'rgba(0,0,0,0.25)');
+  c.fillStyle = g2; c.beginPath(); c.rect(0, 0, vw, vh); roundRect(c, wx, wy, ww, wh, 16, true); c.fill('evenodd');
+  // Fensterrahmen (Wulst)
+  c.lineWidth = fr; c.strokeStyle = shade(th.casing, -10);
+  roundRect(c, wx - fr / 2, wy - fr / 2, ww + fr, wh + fr, 16 + fr / 2); c.stroke();
+  c.lineWidth = 2; c.strokeStyle = 'rgba(255,255,255,0.45)';
+  roundRect(c, wx - fr, wy - fr, ww + 2 * fr, wh + 2 * fr, 16 + fr); c.stroke();
+  c.strokeStyle = 'rgba(0,0,0,0.35)';
+  roundRect(c, wx - 1, wy - 1, ww + 2, wh + 2, 16); c.stroke();
+  // Glas: Innenschatten + diagonaler Glanz
+  c.save(); roundRect(c, wx, wy, ww, wh, 16); c.clip();
+  c.lineWidth = 18; c.strokeStyle = 'rgba(0,20,40,0.18)'; roundRect(c, wx - 6, wy - 6, ww + 12, wh + 12, 22); c.stroke();
+  const gl = c.createLinearGradient(wx, wy, wx + ww, wy + wh * 0.6);
+  gl.addColorStop(0, 'rgba(255,255,255,0.20)'); gl.addColorStop(0.18, 'rgba(255,255,255,0.05)');
+  gl.addColorStop(0.19, 'rgba(255,255,255,0)'); gl.addColorStop(0.32, 'rgba(255,255,255,0)');
+  gl.addColorStop(0.33, 'rgba(255,255,255,0.07)'); gl.addColorStop(0.40, 'rgba(255,255,255,0)');
+  c.fillStyle = gl; c.fillRect(wx, wy, ww, wh);
+  c.restore();
+  // Schrauben
+  const sc = [[14, vh - VIEW.safe.b - 14], [vw - 14, vh - VIEW.safe.b - 14]];
+  for (const [x, y] of sc) {
+    if (x < 0) continue;
+    c.fillStyle = shade(th.casing, -22); c.beginPath(); c.arc(x, y, 5, 0, 7); c.fill();
+    c.strokeStyle = 'rgba(255,255,255,0.5)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x - 3, y - 3); c.lineTo(x + 3, y + 3); c.stroke();
+  }
+  // Knopf-Mulden
+  for (const x of [VIEW.btnLX, VIEW.btnRX]) {
+    const rg = c.createRadialGradient(x, VIEW.btnY + 4, VIEW.btnD * 0.3, x, VIEW.btnY + 4, VIEW.btnD * 0.62);
+    rg.addColorStop(0, 'rgba(0,0,0,0.35)'); rg.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = rg; c.beginPath(); c.arc(x, VIEW.btnY + 4, VIEW.btnD * 0.62, 0, 7); c.fill();
+  }
+  // Prägeschrift zwischen den Knöpfen
+  const gap = VIEW.btnRX - VIEW.btnLX - VIEW.btnD;
+  if (gap > 60) {
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.font = `900 ${Math.min(15, gap / 7)}px -apple-system, system-ui, sans-serif`;
+    c.fillStyle = 'rgba(0,0,0,0.22)'; c.fillText('WASSER', vw / 2, VIEW.btnY - 8 + 1);
+    c.fillText('RINGE', vw / 2, VIEW.btnY + 10 + 1);
+    c.fillStyle = 'rgba(255,255,255,0.45)'; c.fillText('WASSER', vw / 2, VIEW.btnY - 8);
+    c.fillText('RINGE', vw / 2, VIEW.btnY + 10);
+  }
+}
+
+/* ---------- Hintergründe (statischer Teil -> Cache) ---------- */
+const BG = {
+  common(c, th) {
+    const g = c.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, th.waterBot); g.addColorStop(1, th.waterTop);
+    c.fillStyle = g; c.fillRect(-5, -5, W + 10, H + 10);
+  },
+  bath(c, th, R) {
+    // Fliesen
+    c.strokeStyle = 'rgba(255,255,255,0.55)'; c.lineWidth = 2;
+    const sz = 40 + th.v * 3;
+    for (let x = (R() * sz) % sz; x < W; x += sz) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, H); c.stroke(); }
+    for (let y = 20; y < H; y += sz) { c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); }
+    c.fillStyle = 'rgba(255,255,255,0.18)';
+    for (let i = 0; i < 6; i++) { c.fillRect(Math.floor(R() * 9) * sz + 2, Math.floor(R() * 13) * sz + 22, sz - 4, sz - 4); }
+    // Schaum oben
+    c.fillStyle = 'rgba(255,255,255,0.8)';
+    for (let i = 0; i < 26; i++) { c.beginPath(); c.arc(R() * W, H - R() * 14, 8 + R() * 14, 0, 7); c.fill(); }
+  },
+  aqua(c, th, R) {
+    c.fillStyle = 'rgba(0,40,60,0.18)';
+    for (let i = 0; i < 4; i++) { c.beginPath(); c.ellipse(R() * W, 60 + R() * 40, 40 + R() * 40, 30 + R() * 30, 0, 0, 7); c.fill(); }
+    // Burg-Silhouette
+    const bx = 30 + R() * 280;
+    c.fillStyle = 'rgba(40,60,80,0.35)';
+    c.fillRect(bx - 22, 0, 44, 120); c.fillRect(bx - 32, 0, 14, 150); c.fillRect(bx + 18, 0, 14, 150);
+    for (let i = 0; i < 3; i++) c.fillRect(bx - 22 + i * 17, 120, 10, 10);
+    c.fillStyle = 'rgba(0,0,0,0.3)'; c.beginPath(); c.arc(bx, 40, 10, 0, Math.PI); c.fill(); c.fillRect(bx - 10, 0, 20, 40);
+  },
+  pond(c, th, R) {
+    // Schilf
+    for (let i = 0; i < 14; i++) {
+      const x = R() * W, h = 120 + R() * 220;
+      c.strokeStyle = `rgba(40,80,30,${0.25 + R() * 0.3})`; c.lineWidth = 3 + R() * 3;
+      c.beginPath(); c.moveTo(x, 0); c.quadraticCurveTo(x + (R() - 0.5) * 30, h / 2, x + (R() - 0.5) * 40, h); c.stroke();
+    }
+    // Seerosenblätter oben
+    for (let i = 0; i < 6; i++) {
+      const x = 20 + R() * 320, rr = 24 + R() * 16;
+      c.fillStyle = shade('#3f8f3a', R() * 10 - 5);
+      c.beginPath(); c.moveTo(x, H - 6); c.ellipse(x, H - 6, rr, rr * 0.32, 0, 0.3, Math.PI * 2 - 0.1); c.closePath(); c.fill();
+      if (R() < 0.5) { c.fillStyle = '#ffb3d1'; c.beginPath(); c.arc(x + 4, H - 2, 6, 0, 7); c.fill(); c.fillStyle = '#ffe680'; c.beginPath(); c.arc(x + 4, H - 2, 2.5, 0, 7); c.fill(); }
+    }
+  },
+  reef(c, th, R) {
+    // Lichtstrahlen
+    for (let i = 0; i < 5; i++) {
+      const x = R() * W; c.fillStyle = 'rgba(255,255,255,0.07)';
+      c.beginPath(); c.moveTo(x - 10, H); c.lineTo(x + 14, H); c.lineTo(x + 70, 0); c.lineTo(x + 20, 0); c.fill();
+    }
+    // Korallen
+    const cols = ['#ff6f91', '#ff9671', '#ffc75f', '#d65db1', '#f9f871'];
+    for (let i = 0; i < 9; i++) {
+      const x = R() * W, col = cols[(R() * cols.length) | 0];
+      c.strokeStyle = col; c.globalAlpha = 0.55; c.lineCap = 'round';
+      const branch = (x0, y0, a, len, w, depth) => {
+        const x1 = x0 + Math.sin(a) * len, y1 = y0 + Math.cos(a) * len;
+        c.lineWidth = w; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
+        if (depth > 0) { branch(x1, y1, a - 0.45, len * 0.75, w * 0.7, depth - 1); branch(x1, y1, a + 0.45, len * 0.75, w * 0.7, depth - 1); }
+      };
+      branch(x, SIM.floorY(x) - 4, (R() - 0.5) * 0.4, 26 + R() * 24, 7, 3);
+    }
+    c.globalAlpha = 1;
+  },
+  retro(c, th, R) {
+    // Synthwave-Sonne
+    const sx = 180 + (R() - 0.5) * 80, sy = 330 + th.v * 10;
+    const sg = c.createLinearGradient(0, sy - 70, 0, sy + 70);
+    sg.addColorStop(0, '#ff2a8a'); sg.addColorStop(1, '#ffd23f');
+    c.fillStyle = sg; c.globalAlpha = 0.5; c.beginPath(); c.arc(sx, sy, 70, 0, 7); c.fill();
+    c.globalAlpha = 1; c.fillStyle = th.waterBot;
+    for (let i = 0; i < 6; i++) c.fillRect(sx - 80, sy - 60 + i * 13, 160, 3 + i * 0.8);
+    // Gitter
+    c.strokeStyle = 'rgba(0,229,255,0.35)'; c.lineWidth = 1.5;
+    for (let i = -10; i <= 10; i++) { c.beginPath(); c.moveTo(180 + i * 14, 210); c.lineTo(180 + i * 60, 0); c.stroke(); }
+    for (let y = 0, k = 1; y < 210; y += 6 + k * 3, k++) { c.beginPath(); c.moveTo(0, 210 - y); c.lineTo(W, 210 - y); c.stroke(); }
+    // Dreiecke & Zickzack
+    c.strokeStyle = 'rgba(255,251,0,0.4)'; c.lineWidth = 3;
+    for (let i = 0; i < 4; i++) { const x = R() * W, y = 250 + R() * 280; c.beginPath(); c.moveTo(x, y); c.lineTo(x + 16, y + 26); c.lineTo(x - 16, y + 26); c.closePath(); c.stroke(); }
+  },
+  ice(c, th, R) {
+    // Eisschollen oben
+    c.fillStyle = 'rgba(255,255,255,0.85)';
+    for (let i = 0; i < 5; i++) {
+      const x = R() * W, w = 40 + R() * 60, d = 18 + R() * 30;
+      c.beginPath(); c.moveTo(x - w / 2, H + 2); c.lineTo(x + w / 2, H + 2); c.lineTo(x + w * 0.3, H - d); c.lineTo(x - w * 0.1, H - d * 0.7); c.closePath(); c.fill();
+    }
+    // Eisrisse
+    c.strokeStyle = 'rgba(255,255,255,0.5)'; c.lineWidth = 1.2;
+    for (let i = 0; i < 8; i++) {
+      let x = R() * W, y = R() * H; c.beginPath(); c.moveTo(x, y);
+      for (let k = 0; k < 5; k++) { x += (R() - 0.5) * 50; y += (R() - 0.5) * 50; c.lineTo(x, y); } c.stroke();
+    }
+  },
+  deep(c, th, R) {
+    const g = c.createRadialGradient(180, H + 60, 10, 180, H + 60, 360);
+    g.addColorStop(0, 'rgba(120,200,255,0.25)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+    c.fillStyle = 'rgba(0,0,0,0.35)';
+    for (let i = 0; i < 6; i++) { const x = R() * W; c.beginPath(); c.ellipse(x, 10, 30 + R() * 50, 30 + R() * 60, 0, 0, 7); c.fill(); }
+  },
+  lava(c, th, R) {
+    // Felswände mit glühenden Rissen
+    c.fillStyle = 'rgba(30,5,0,0.55)';
+    c.beginPath(); c.moveTo(0, 0); for (let y = 0; y <= H; y += 40) c.lineTo(18 + R() * 22, y); c.lineTo(0, H); c.fill();
+    c.beginPath(); c.moveTo(W, 0); for (let y = 0; y <= H; y += 40) c.lineTo(W - 18 - R() * 22, y); c.lineTo(W, H); c.fill();
+    c.strokeStyle = 'rgba(255,170,40,0.55)'; c.lineWidth = 2;
+    for (let i = 0; i < 10; i++) {
+      let x = R() < 0.5 ? R() * 30 : W - R() * 30, y = R() * H; c.beginPath(); c.moveTo(x, y);
+      for (let k = 0; k < 4; k++) { x += (R() - 0.5) * 20; y += 10 + R() * 20; c.lineTo(x, y); } c.stroke();
+    }
+    const g = c.createLinearGradient(0, 0, 0, 160); g.addColorStop(0, 'rgba(255,120,0,0.35)'); g.addColorStop(1, 'rgba(255,120,0,0)');
+    c.fillStyle = g; c.fillRect(0, 0, W, 160);
+  },
+  space(c, th, R) {
+    for (let i = 0; i < 4; i++) {
+      const x = R() * W, y = R() * H, r = 60 + R() * 90;
+      const g = c.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, hsl(260 + R() * 80, 80, 60, 0.22)); g.addColorStop(1, 'rgba(0,0,0,0)');
+      c.fillStyle = g; c.fillRect(x - r, y - r, 2 * r, 2 * r);
+    }
+    c.fillStyle = '#fff';
+    for (let i = 0; i < 90; i++) { c.globalAlpha = 0.3 + R() * 0.7; c.fillRect(R() * W, R() * H, 1.2, 1.2); }
+    c.globalAlpha = 1;
+    // Planet mit Ring
+    const px = 60 + R() * 240, py = 380 + R() * 120, pr = 26 + R() * 14;
+    const pg = c.createLinearGradient(px - pr, py + pr, px + pr, py - pr);
+    pg.addColorStop(0, hsl(20 + th.v * 40, 70, 35)); pg.addColorStop(1, hsl(40 + th.v * 40, 80, 70));
+    c.fillStyle = pg; c.beginPath(); c.arc(px, py, pr, 0, 7); c.fill();
+    c.strokeStyle = 'rgba(255,230,200,0.6)'; c.lineWidth = 3; c.beginPath(); c.ellipse(px, py, pr * 1.8, pr * 0.45, 0.3, 0, 7); c.stroke();
+  },
+  jelly(c, th, R) {
+    const mx = 60 + R() * 240;
+    const g = c.createRadialGradient(mx, H - 40, 5, mx, H - 40, 120);
+    g.addColorStop(0, 'rgba(255,255,230,0.45)'); g.addColorStop(0.2, 'rgba(200,220,255,0.15)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+    c.fillStyle = 'rgba(255,255,240,0.85)'; c.beginPath(); c.arc(mx, H - 40, 16, 0, 7); c.fill();
+    c.fillStyle = 'rgba(0,10,25,0.5)';
+    for (let i = 0; i < 5; i++) { const x = R() * W; c.beginPath(); c.ellipse(x, 0, 40 + R() * 40, 40 + R() * 50, 0, 0, 7); c.fill(); }
+  },
+};
+
+function drawFloorAndNozzles(c, th) {
+  // Bodenwanne aus Kunststoff
+  c.fillStyle = shade(th.casing, -6);
+  c.beginPath(); c.moveTo(-5, -5);
+  for (const p of SIM.FLOOR) c.lineTo(p[0], p[1]);
+  c.lineTo(W + 5, -5); c.closePath(); c.fill();
+  c.strokeStyle = shade(th.casing, 14); c.lineWidth = 2;
+  c.beginPath(); SIM.FLOOR.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.stroke();
+  for (const n of SIM.NOZZLES) {
+    c.fillStyle = '#c9d2da'; roundRect(c, n.x - 13, n.y - 4, 26, 10, 4); c.fill();
+    c.fillStyle = '#2b3440'; roundRect(c, n.x - 7, n.y + 1, 14, 5, 2); c.fill();
+  }
+}
+
+function buildBackground(th) {
+  const c = bgCtx;
+  worldTransform(c, true);
+  c.clearRect(-10, -10, W + 20, H + 20);
+  BG.common(c, th);
+  const R = mkRng(th.li * 131 + 7);
+  BG[th.id](c, th, R);
+  drawFloorAndNozzles(c, th);
+}
+
+/* ---------- Dynamische Deko-Partikel je Welt ---------- */
+const Deco = {
+  items: [], th: null, t: 0,
+  init(th) {
+    this.th = th; this.items = []; this.t = 0;
+    const R = mkRng(th.li * 977 + 3);
+    const n = { bath: 8, aqua: 5 + th.v, pond: 6, reef: 9, retro: 22, ice: 40, deep: 45, lava: 34, space: 26, jelly: 3 + (th.v >> 1) }[th.id];
+    for (let i = 0; i < n; i++) {
+      this.items.push({ x: R() * W, y: 30 + R() * (H - 60), s: 0.6 + R() * 0.8, p: R() * 6.28, v: (R() < 0.5 ? -1 : 1) * (10 + R() * 18), c: th.rings[(R() * th.rings.length) | 0] });
+    }
+    if (th.id === 'aqua' || th.id === 'pond') { // Pflanzen schwingen
+      this.plants = [];
+      for (let i = 0; i < 6; i++) this.plants.push({ x: 10 + R() * 340, h: 70 + R() * 110, p: R() * 6 });
+    } else this.plants = null;
+  },
+  update(dt) {
+    this.t += dt;
+    const id = this.th.id;
+    for (const o of this.items) {
+      switch (id) {
+        case 'bath': o.y += 12 * o.s * dt; o.x += Math.sin(this.t + o.p) * 6 * dt; if (o.y > H + 20) { o.y = -10; o.x = Math.random() * W; } break;
+        case 'aqua': case 'reef': case 'pond':
+          o.x += o.v * dt; o.y += Math.sin(this.t * 0.8 + o.p) * 5 * dt;
+          if (o.x < -30) o.x = W + 30; if (o.x > W + 30) o.x = -30; break;
+        case 'ice': case 'deep': o.y -= (5 + 6 * o.s) * dt; o.x += Math.sin(this.t * 0.7 + o.p) * 8 * dt; if (o.y < -5) { o.y = H + 5; o.x = Math.random() * W; } break;
+        case 'lava': o.y += (20 + 30 * o.s) * dt; o.x += Math.sin(this.t * 2 + o.p) * 10 * dt; if (o.y > H + 5) { o.y = 0; o.x = Math.random() * W; } break;
+        case 'jelly': o.y += (Math.max(0, Math.sin(this.t * 1.6 + o.p)) * 22 - 4) * dt * o.s; o.x += Math.sin(this.t * 0.3 + o.p) * 4 * dt;
+          if (o.y > H + 40) o.y = -40; if (o.y < -50) o.y = H + 30; break;
+        default: break;
+      }
+    }
+  },
+  draw(c) {
+    const id = this.th.id, t = this.t;
+    if (this.plants) {
+      c.lineCap = 'round';
+      for (const p of this.plants) {
+        c.strokeStyle = id === 'pond' ? 'rgba(60,110,40,0.55)' : 'rgba(30,140,70,0.6)'; c.lineWidth = 6;
+        const by = SIM.floorY(p.x) - 4, sw = Math.sin(t * 0.9 + p.p) * 14;
+        c.beginPath(); c.moveTo(p.x, by); c.quadraticCurveTo(p.x - sw * 0.5, by + p.h * 0.5, p.x + sw, by + p.h); c.stroke();
+      }
+    }
+    for (const o of this.items) {
+      switch (id) {
+        case 'bath':
+          c.strokeStyle = 'rgba(255,255,255,0.7)'; c.lineWidth = 1.2; c.beginPath(); c.arc(o.x, o.y, 4 * o.s + 2, 0, 7); c.stroke();
+          c.fillStyle = 'rgba(255,255,255,0.6)'; c.beginPath(); c.arc(o.x - 1.5, o.y + 1.5, 1.2, 0, 7); c.fill(); break;
+        case 'aqua': case 'reef': case 'pond': {
+          const d = o.v > 0 ? 1 : -1, sz = (id === 'pond' ? 5 : 8) * o.s, wag = Math.sin(t * 8 + o.p) * 0.3;
+          c.fillStyle = id === 'pond' ? 'rgba(40,40,30,0.55)' : o.c;
+          c.globalAlpha = id === 'pond' ? 1 : 0.85;
+          c.beginPath(); c.ellipse(o.x, o.y, sz * 1.4, sz * 0.75, 0, 0, 7); c.fill();
+          c.beginPath(); c.moveTo(o.x - d * sz * 1.2, o.y); c.lineTo(o.x - d * sz * 2.3, o.y + sz * (0.7 + wag)); c.lineTo(o.x - d * sz * 2.3, o.y - sz * (0.7 - wag)); c.fill();
+          c.globalAlpha = 1;
+          if (id !== 'pond') { c.fillStyle = '#111'; c.beginPath(); c.arc(o.x + d * sz * 0.8, o.y + sz * 0.15, sz * 0.15, 0, 7); c.fill(); }
+          break;
+        }
+        case 'retro': {
+          const a = 0.4 + 0.6 * Math.abs(Math.sin(t * 2 + o.p));
+          c.fillStyle = `rgba(255,255,255,${a})`; const r = 2.5 * o.s;
+          c.fillRect(o.x - r * 2, o.y - 0.6, r * 4, 1.2); c.fillRect(o.x - 0.6, o.y - r * 2, 1.2, r * 4); break;
+        }
+        case 'ice': c.fillStyle = 'rgba(255,255,255,0.85)'; c.beginPath(); c.arc(o.x, o.y, 1.4 * o.s + 0.6, 0, 7); c.fill(); break;
+        case 'deep': c.fillStyle = 'rgba(200,230,255,0.45)'; c.fillRect(o.x, o.y, 1.6 * o.s, 1.6 * o.s); break;
+        case 'lava': {
+          const a = 0.5 + 0.5 * Math.sin(t * 6 + o.p);
+          c.fillStyle = `rgba(255,${150 + (o.s * 60) | 0},40,${0.4 + a * 0.5})`; c.beginPath(); c.arc(o.x, o.y, 1.5 + o.s, 0, 7); c.fill(); break;
+        }
+        case 'space': {
+          const a = 0.2 + 0.8 * Math.abs(Math.sin(t * (0.8 + o.s) + o.p));
+          c.fillStyle = `rgba(255,255,255,${a})`; c.beginPath(); c.arc(o.x, o.y, 1.1 * o.s, 0, 7); c.fill(); break;
+        }
+        case 'jelly': {
+          const pulse = 1 + 0.15 * Math.sin(t * 1.6 + o.p), r = 18 * o.s;
+          const g = c.createRadialGradient(o.x, o.y, 0, o.x, o.y, r * 2.4);
+          g.addColorStop(0, shade(o.c, 0, 0, 0, 0.35)); g.addColorStop(1, 'rgba(0,0,0,0)');
+          c.fillStyle = g; c.fillRect(o.x - r * 2.4, o.y - r * 2.4, r * 4.8, r * 4.8);
+          c.fillStyle = shade(o.c, 10, 0, 0, 0.55);
+          c.beginPath(); c.ellipse(o.x, o.y, r * pulse, r * 0.75 / pulse, 0, 0, Math.PI); c.closePath(); c.fill();
+          c.strokeStyle = shade(o.c, 15, 0, 0, 0.5); c.lineWidth = 1.5;
+          for (let k = -2; k <= 2; k++) {
+            c.beginPath(); c.moveTo(o.x + k * r * 0.35, o.y);
+            for (let s = 1; s <= 5; s++) c.lineTo(o.x + k * r * 0.35 + Math.sin(t * 2 + s + k + o.p) * 3, o.y - s * r * 0.35 * pulse);
+            c.stroke();
+          }
+          break;
+        }
+      }
+    }
+    if (id === 'bath') { // Gummiente schaukelt oben
+      const x = 60 + ((t * 9) % (W - 120)), y = H - 20 + Math.sin(t * 1.5) * 3;
+      c.save(); c.translate(x, y); c.rotate(Math.sin(t * 1.3) * 0.08);
+      c.fillStyle = '#ffd23f'; c.beginPath(); c.ellipse(0, 0, 18, 10, 0, 0, 7); c.fill();
+      c.beginPath(); c.arc(10, 12, 8, 0, 7); c.fill();
+      c.fillStyle = '#ff8c1a'; c.beginPath(); c.moveTo(17, 13); c.lineTo(25, 11); c.lineTo(17, 9); c.fill();
+      c.fillStyle = '#222'; c.beginPath(); c.arc(12, 15, 1.6, 0, 7); c.fill();
+      c.restore();
+    }
+  },
+};
+
+/* ---------- Luftblasen beim Drücken ---------- */
+const Bubbles = {
+  pool: [], max: 240,
+  spawn(x, y, big) {
+    if (this.pool.length >= this.max) return;
+    this.pool.push({ x, y, r: big ? 2.5 + Math.random() * 3.5 : 1 + Math.random() * 2.2, ph: Math.random() * 6, vy: 0, life: 0 });
+  },
+  update(dt, wd) {
+    let k = 0;
+    for (let i = 0; i < this.pool.length; i++) {
+      const b = this.pool[i];
+      const w = wd ? SIM.waterVel(wd, b.x, b.y) : { x: 0, y: 0 };
+      b.life += dt;
+      b.x += (w.x * 0.8 + Math.sin(b.life * 7 + b.ph) * 10) * dt;
+      b.y += (w.y * 0.8 + 30 + b.r * 14) * dt;
+      if (b.y < H - 4 && b.life < 6) this.pool[k++] = b;
+    }
+    this.pool.length = k;
+  },
+  draw(c) {
+    c.lineWidth = 1;
+    c.strokeStyle = 'rgba(255,255,255,0.75)'; c.fillStyle = 'rgba(255,255,255,0.18)';
+    c.beginPath();
+    for (const b of this.pool) { c.moveTo(b.x + b.r, b.y); c.arc(b.x, b.y, b.r, 0, 6.283); }
+    c.fill(); c.stroke();
+  },
+};
+
+/* ---------- Effekte (Einfädeln, Abweisen, Landung) ---------- */
+const FX = {
+  list: [],
+  add(type, x, y) { if (this.list.length < 40) this.list.push({ type, x, y, t: 0 }); },
+  update(dt) { let k = 0; for (const f of this.list) { f.t += dt; if (f.t < 0.6) this.list[k++] = f; } this.list.length = k; },
+  draw(c) {
+    for (const f of this.list) {
+      const a = 1 - f.t / 0.6;
+      if (f.type === 'thread') { c.strokeStyle = `rgba(255,255,255,${a})`; c.lineWidth = 2.5; c.beginPath(); c.arc(f.x, f.y, 6 + f.t * 60, 0, 7); c.stroke(); }
+      else if (f.type === 'reject') {
+        c.strokeStyle = `rgba(255,60,60,${a})`; c.lineWidth = 4; const s = 9;
+        c.beginPath(); c.moveTo(f.x - s, f.y + 10 - s); c.lineTo(f.x + s, f.y + 10 + s); c.moveTo(f.x + s, f.y + 10 - s); c.lineTo(f.x - s, f.y + 10 + s); c.stroke();
+      } else if (f.type === 'land') {
+        c.fillStyle = `rgba(255,255,200,${a})`;
+        for (let i = 0; i < 6; i++) { const an = i * 1.047 + f.t * 3, d = 10 + f.t * 50; c.beginPath(); c.arc(f.x + Math.cos(an) * d, f.y + Math.sin(an) * d, 2.2 * a + 0.5, 0, 7); c.fill(); }
+      }
+    }
+  },
+};
+
+/* ---------- Spielobjekte zeichnen ---------- */
+function ringColor(r, th) { return r.c >= 0 ? MECH_COLORS[r.c] : th.rings[r.deco % th.rings.length]; }
+
+function drawRing(c, r, th, half) {
+  const rb = SIM.P.rb, lw = 7, rx = r.L + rb - lw / 2, ry = rb - lw / 2;
+  const col = ringColor(r, th);
+  c.save(); c.translate(r.x, r.y); c.rotate(r.a);
+  if (half === 0) { // hintere Hälfte (oben, weiter weg)
+    if (th.dark) { c.globalAlpha = 0.22; c.strokeStyle = col; c.lineWidth = lw + 9; c.beginPath(); c.ellipse(0, 0, rx, ry, 0, 0, 6.283); c.stroke(); c.globalAlpha = 1; }
+    c.beginPath(); c.ellipse(0, 0, rx, ry, 0, 0, Math.PI);
+    c.lineWidth = lw + 2; c.strokeStyle = 'rgba(0,0,0,0.45)'; c.stroke();
+    c.lineWidth = lw; c.strokeStyle = shade(col.startsWith('#') ? col : '#888888', -16); c.stroke();
+  } else { // vordere Hälfte mit Glanzlicht
+    c.beginPath(); c.ellipse(0, 0, rx, ry, 0, Math.PI, 2 * Math.PI);
+    c.lineWidth = lw + 2; c.strokeStyle = 'rgba(0,0,0,0.45)'; c.stroke();
+    c.lineWidth = lw; c.strokeStyle = col; c.stroke();
+    c.beginPath(); c.ellipse(0, 1.2, rx - 1, ry, 0, Math.PI * 1.15, Math.PI * 1.75);
+    c.lineWidth = 2; c.strokeStyle = 'rgba(255,255,255,0.65)'; c.stroke();
+  }
+  c.restore();
+}
+
+function drawPeg(c, p, th) {
+  const col = p.c >= 0 ? MECH_COLORS[p.c] : th.peg;
+  const bx = p.bx - p.dx * 4, by = p.by - p.dy * 4;
+  c.lineCap = 'round';
+  c.lineWidth = p.r * 2 + 2.5; c.strokeStyle = 'rgba(0,0,0,0.45)';
+  c.beginPath(); c.moveTo(bx, by); c.lineTo(p.tx, p.ty); c.stroke();
+  c.lineWidth = p.r * 2; c.strokeStyle = p.c >= 0 ? shade(col, 8) : col; c.stroke();
+  // Glanzkante
+  c.lineWidth = 1.6; c.strokeStyle = 'rgba(255,255,255,0.75)';
+  c.beginPath(); c.moveTo(bx - p.dy * 1.4, by + p.dx * 1.4); c.lineTo(p.tx - p.dy * 1.4, p.ty + p.dx * 1.4); c.stroke();
+  // Spitze
+  c.fillStyle = p.c >= 0 ? col : shade('#ffffff', -6);
+  c.beginPath(); c.arc(p.tx, p.ty, p.r + (p.c >= 0 ? 2.5 : 0.5), 0, 7); c.fill();
+  c.strokeStyle = 'rgba(0,0,0,0.4)'; c.lineWidth = 1; c.stroke();
+  if (p.hook) { // Wandhalterung
+    c.fillStyle = shade(th.casing, -12); const x = p.hook === 'L' ? 0 : W - 8;
+    roundRect(c, x, p.by - 14, 8, 28, 3); c.fill();
+  } else {   // Sockel
+    c.fillStyle = shade(th.casing, -16);
+    c.beginPath(); c.ellipse(p.bx, p.by + 1, 9, 4, 0, 0, 7); c.fill();
+  }
+}
+
+function drawStatics(c, wd, th) {
+  // Schienen für bewegliche Stäbe
+  for (const p of wd.pegs) {
+    if (!p.amp) continue;
+    c.strokeStyle = 'rgba(0,0,0,0.3)'; c.lineWidth = 4; c.lineCap = 'round';
+    c.beginPath();
+    for (let x = p.x0 - p.amp - 8; x <= p.x0 + p.amp + 8; x += 4) { const y = SIM.floorY(x) + 1; x === p.x0 - p.amp - 8 ? c.moveTo(x, y) : c.lineTo(x, y); }
+    c.stroke();
+  }
+  for (const s of wd.statics) {
+    if (s.kind === 'obs' || s.kind === 'bsk' || s.kind === 'pole') {
+      c.lineCap = 'round';
+      c.lineWidth = s.r * 2 + 2; c.strokeStyle = 'rgba(0,0,0,0.45)';
+      c.beginPath(); c.moveTo(s.ax, s.ay); c.lineTo(s.bx, s.by); c.stroke();
+      c.lineWidth = s.r * 2; c.strokeStyle = s.kind === 'obs' ? shade(th.casing, 6) : shade(th.casing, -4); c.stroke();
+      c.lineWidth = 1.5; c.strokeStyle = 'rgba(255,255,255,0.5)';
+      const ex = s.bx - s.ax, ey = s.by - s.ay, l = Math.hypot(ex, ey) || 1, nx = -ey / l * s.r * 0.5, ny = ex / l * s.r * 0.5;
+      c.beginPath(); c.moveTo(s.ax + nx, s.ay + ny); c.lineTo(s.bx + nx, s.by + ny); c.stroke();
+    }
+  }
+  for (const b of wd.baskets) { // Netz
+    c.strokeStyle = 'rgba(255,255,255,0.3)'; c.lineWidth = 1;
+    c.beginPath();
+    for (let x = b.x - b.w / 2 + 8; x < b.x + b.w / 2; x += 8) { c.moveTo(x, b.y); c.lineTo(x, b.y + b.h); }
+    c.moveTo(b.x - b.w / 2, b.y + b.h / 2); c.lineTo(b.x + b.w / 2, b.y + b.h / 2);
+    c.stroke();
+  }
+}
+
+/* Leichte Wasserbewegung: wandernde Lichtbänder */
+function drawCaustics(c, t, th) {
+  c.strokeStyle = th.dark ? 'rgba(160,200,255,0.06)' : 'rgba(255,255,255,0.13)';
+  c.lineWidth = 10;
+  for (let i = 0; i < 5; i++) {
+    const y0 = H - 40 - i * 110;
+    c.beginPath();
+    for (let x = -10; x <= W + 10; x += 20) {
+      const y = y0 + Math.sin(x * 0.025 + t * (0.5 + i * 0.13) + i) * 14 + Math.sin(x * 0.07 - t * 0.9) * 4;
+      x === -10 ? c.moveTo(x, y) : c.lineTo(x, y);
+    }
+    c.stroke();
+  }
+}
+
+/* Strömungsanzeige: kleine Pfeile am Rand */
+function drawCurrent(c, wd) {
+  if (!wd.def.cur) return;
+  for (let i = 0; i < 4; i++) {
+    const y = 140 + i * 100, v = SIM.currentAt(wd, y);
+    const a = Math.min(1, Math.abs(v) / 30) * 0.45;
+    if (a < 0.05) continue;
+    const d = Math.sign(v), x = 180 + Math.sin(wd.t * 0.8 + i) * 120;
+    c.strokeStyle = `rgba(255,255,255,${a})`; c.lineWidth = 3; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(x - d * 16, y); c.lineTo(x + d * 16, y); c.moveTo(x + d * 16, y); c.lineTo(x + d * 8, y + 7); c.moveTo(x + d * 16, y); c.lineTo(x + d * 8, y - 7); c.stroke();
+  }
+}
+
+/* Debug: Kollisionsformen */
+function drawDebugShapes(c, wd) {
+  c.lineWidth = 1;
+  c.strokeStyle = 'rgba(0,255,0,0.8)';
+  for (const s of wd.statics) { c.beginPath(); c.moveTo(s.ax, s.ay); c.lineTo(s.bx, s.by); c.stroke(); }
+  for (const p of wd.pegs) {
+    c.strokeStyle = 'rgba(255,255,0,0.9)'; c.beginPath(); c.moveTo(p.bx, p.by); c.lineTo(p.tx, p.ty); c.stroke();
+    c.beginPath(); c.arc(p.tx, p.ty, p.r, 0, 7); c.stroke();
+  }
+  for (const r of wd.rings) {
+    const ux = Math.cos(r.a) * r.L, uy = Math.sin(r.a) * r.L, rb = SIM.P.rb;
+    c.strokeStyle = r.landed ? 'rgba(0,255,0,1)' : r.th >= 0 ? 'rgba(0,200,255,1)' : 'rgba(255,0,255,1)';
+    c.beginPath(); c.arc(r.x + ux, r.y + uy, rb, 0, 7); c.stroke();
+    c.beginPath(); c.arc(r.x - ux, r.y - uy, rb, 0, 7); c.stroke();
+    c.beginPath(); c.moveTo(r.x - ux, r.y - uy); c.lineTo(r.x + ux, r.y + uy); c.stroke();
+  }
+  c.strokeStyle = 'rgba(255,255,255,0.15)';
+  for (const b of wd.blobs) { c.beginPath(); c.arc(b.x, b.y, b.r, 0, 7); c.stroke(); }
+}
+
+/* ---------- Haupt-Zeichenfunktion ---------- */
+function render(wd, th, dt) {
+  if (cachesDirty) { buildBackground(th); drawCasing(th); cachesDirty = false; }
+  const c = ctx, d = VIEW.dpr;
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.drawImage(bgCanvas, Math.round(VIEW.ox * d), Math.round(VIEW.oy * d));
+  worldTransform(c, false);
+  c.save();
+  c.beginPath(); c.rect(0, 0, W, H); c.clip();
+  drawCaustics(c, Deco.t, th);
+  Deco.draw(c);
+  if (wd) {
+    drawCurrent(c, wd);
+    drawStatics(c, wd, th);
+    for (const r of wd.rings) drawRing(c, r, th, 0);
+    for (const p of wd.pegs) drawPeg(c, p, th);
+    for (const r of wd.rings) drawRing(c, r, th, 1);
+  }
+  Bubbles.draw(c);
+  FX.draw(c);
+  if (wd && Game.debug && Game.showShapes) drawDebugShapes(c, wd);
+  c.restore();
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.drawImage(caseCanvas, 0, 0);
+}
+
+/* =====================================================================
+   5. INPUT – Multitouch-Knöpfe (Pointer Events), Tastatur, Neigung
+   ===================================================================== */
+const Input = {
+  down: [false, false],
+  bindJet(el, i) {
+    const ids = new Set();
+    el.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      AudioFX.unlock();
+      try { el.setPointerCapture(e.pointerId); } catch (_) {}
+      ids.add(e.pointerId);
+      if (ids.size === 1) Game.jetDown(i);
+    });
+    const up = e => { if (ids.delete(e.pointerId) && ids.size === 0) Game.jetUp(i); };
+    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, up);
+    el.addEventListener('contextmenu', e => e.preventDefault());
+    this['ids' + i] = ids;
+  },
+  releaseAll() { for (let i = 0; i < 2; i++) { const s = this['ids' + i]; if (s) s.clear(); Game.jetUp(i); } },
+  tilt: 0, tiltOn: false,
+  onOrient(e) {
+    if (e.gamma == null) return;
+    let g = e.gamma; // Links/Rechts-Neigung im Hochformat
+    if (Math.abs(g) < 3) g = 0; else g -= Math.sign(g) * 3;
+    Input.tilt = Math.max(-1, Math.min(1, g / 30));
+  },
+  async setTilt(on) {
+    if (on) {
+      try {
+        if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+          const res = await DeviceOrientationEvent.requestPermission();
+          if (res !== 'granted') on = false;
+        } else if (typeof DeviceOrientationEvent === 'undefined') on = false;
+      } catch (e) { on = false; }
+    }
+    this.tiltOn = on;
+    window.removeEventListener('deviceorientation', this.onOrient);
+    if (on) window.addEventListener('deviceorientation', this.onOrient);
+    else this.tilt = 0;
+    return on;
+  },
+};
+
+/* =====================================================================
+   6. UI / GAME – Zustände, Fortschritt, Spielschleife
+   ===================================================================== */
+const SAVE_KEY = 'wasserringe_v1';
+const Save = {
+  data: { unlocked: 1, stars: [], sound: true, tilt: false },
+  load() {
+    try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s && typeof s === 'object') Object.assign(this.data, s); } catch (e) {}
+    if (!Array.isArray(this.data.stars)) this.data.stars = [];
+  },
+  store() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.data)); } catch (e) {} },
+};
+
+const $ = id => document.getElementById(id);
+const Game = {
+  state: 'start', li: 0, world: null, th: null, menuWorld: null, menuT: 0,
+  debug: /[?&]debug=1/.test(location.search), showShapes: false,
+  acc: 0, last: 0, fps: 60, pwCache: [-1, -1], fpsAcc: 0, fpsN: 0, winShown: false, bannerT: 0,
+
+  init() {
+    Save.load();
+    AudioFX.on = !!Save.data.sound;
+    if (this.debug) { this.showShapes = true; $('debug').classList.remove('hidden'); }
+    layout();
+    this.th = themeFor(0);
+    this.applyThemeCss(this.th);
+    Deco.init(this.th);
+    this.menuWorld = SIM.createWorld(0, 99);
+    Input.bindJet($('jetL'), 0); Input.bindJet($('jetR'), 1);
+    this.bindUi();
+    this.updateToggles();
+    // Neigung startet immer aus: iOS verlangt für die Erlaubnis eine Geste (Schalter im Menü)
+    window.addEventListener('resize', () => layout());
+    window.addEventListener('orientationchange', () => setTimeout(layout, 200));
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) { if (this.state === 'play') this.pause(); Input.releaseAll(); AudioFX.suspend(); }
+      else { AudioFX.resume(); this.last = 0; }
+    });
+    // Gesten/Zoom unterbinden (iOS ignoriert user-scalable teilweise)
+    for (const t of ['gesturestart', 'gesturechange', 'dblclick']) document.addEventListener(t, e => e.preventDefault(), { passive: false });
+    document.addEventListener('touchmove', e => { if (!e.target.closest('#levelList')) e.preventDefault(); }, { passive: false });
+    const unlock = () => AudioFX.unlock();
+    document.addEventListener('pointerdown', unlock, true);
+    document.addEventListener('touchend', unlock, true);
+    window.addEventListener('keydown', e => {
+      if (e.repeat) return;
+      if (e.key === 'ArrowLeft' || e.key === 'a') this.jetDown(0);
+      if (e.key === 'ArrowRight' || e.key === 'l') this.jetDown(1);
+      if (e.key === 'Escape' || e.key === 'p') { if (this.state === 'play') this.pause(); else if (this.state === 'pause') this.resume(); }
+    });
+    window.addEventListener('keyup', e => {
+      if (e.key === 'ArrowLeft' || e.key === 'a') this.jetUp(0);
+      if (e.key === 'ArrowRight' || e.key === 'l') this.jetUp(1);
+    });
+    makeIcon();
+    const m = location.search.match(/[?&]level=(\d+)/);
+    if (m && this.debug) this.startLevel(Math.max(0, Math.min(49, +m[1] - 1)));
+    requestAnimationFrame(ts => this.frame(ts));
+  },
+
+  bindUi() {
+    const on = (id, fn) => $(id).addEventListener('click', e => { AudioFX.unlock(); fn(e); });
+    on('btnPlay', () => this.startLevel(Math.min(49, this.debug ? 0 : Math.max(0, Save.data.unlocked - 1))));
+    on('btnLevels', () => this.showLevels());
+    on('btnLvBack', () => this.show('start'));
+    on('btnPause', () => this.pause());
+    on('btnResume', () => this.resume());
+    on('btnRestart', () => this.startLevel(this.li));
+    on('btnPauseLevels', () => this.showLevels());
+    on('btnNext', () => this.startLevel(Math.min(49, this.li + 1)));
+    on('btnRetry', () => this.startLevel(this.li));
+    on('btnWinLevels', () => this.showLevels());
+    const snd = () => { Save.data.sound = !Save.data.sound; AudioFX.setOn(Save.data.sound); Save.store(); this.updateToggles(); };
+    const tlt = async () => { const v = await Input.setTilt(!Input.tiltOn); Save.data.tilt = v; Save.store(); this.updateToggles(); };
+    on('tglSound', snd); on('tglSound2', snd); on('tglTilt', tlt); on('tglTilt2', tlt);
+  },
+  updateToggles() {
+    for (const id of ['tglSound', 'tglSound2']) { $(id).textContent = Save.data.sound ? 'An' : 'Aus'; $(id).classList.toggle('on', !!Save.data.sound); }
+    for (const id of ['tglTilt', 'tglTilt2']) { $(id).textContent = Input.tiltOn ? 'An' : 'Aus'; $(id).classList.toggle('on', Input.tiltOn); }
+  },
+  applyThemeCss(th) {
+    const r = document.documentElement.style;
+    r.setProperty('--accent', th.btn); r.setProperty('--casing', th.casing);
+    document.body.style.background = th.casing;
+    const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.content = th.casing;
+  },
+
+  show(state) {
+    this.state = state;
+    const vis = { scrStart: state === 'start', scrLevels: state === 'levels', scrPause: state === 'pause', scrWin: state === 'win' };
+    for (const k in vis) $(k).classList.toggle('hidden', !vis[k]);
+    const inGame = state === 'play' || state === 'pause' || state === 'win';
+    $('hud').classList.toggle('hidden', !inGame);
+    $('jetL').classList.toggle('hidden', !inGame); $('jetR').classList.toggle('hidden', !inGame);
+    if (state !== 'play') { this.hideBanner(); }
+    if (state === 'start' || state === 'levels') { this.world = null; this.setTheme(themeFor(0)); }
+  },
+  setTheme(th) {
+    if (this.th && this.th.li === th.li) return;
+    this.th = th; this.applyThemeCss(th); Deco.init(th); cachesDirty = true;
+  },
+
+  showLevels() {
+    const list = $('levelList');
+    list.innerHTML = '';
+    let total = 0;
+    for (let w = 0; w < 10; w++) {
+      const sec = document.createElement('div'); sec.className = 'world';
+      sec.innerHTML = `<div class="wname">${w + 1}. ${THEMES[w].name}</div>`;
+      const grid = document.createElement('div'); grid.className = 'grid';
+      for (let k = 0; k < 5; k++) {
+        const li = w * 5 + k, st = Save.data.stars[li] || 0; total += st;
+        const locked = !this.debug && li >= Save.data.unlocked;
+        const b = document.createElement('button');
+        b.className = 'lv' + (locked ? ' locked' : '');
+        b.style.background = `linear-gradient(160deg, ${shade(THEMES[w].casing, 10)}, ${shade(THEMES[w].casing, -12)})`;
+        b.innerHTML = locked ? '🔒' : `${li + 1}<small>${'★'.repeat(st)}${'☆'.repeat(3 - st)}</small>`;
+        if (!locked) b.addEventListener('click', () => { AudioFX.unlock(); this.startLevel(li); });
+        grid.appendChild(b);
+      }
+      sec.appendChild(grid); list.appendChild(sec);
+    }
+    $('totalStars').textContent = '★' + total;
+    this.show('levels');
+  },
+
+  startLevel(li) {
+    Input.releaseAll();
+    this.li = li;
+    this.world = SIM.createWorld(li);
+    this.setTheme(themeFor(li));
+    Bubbles.pool.length = 0; FX.list.length = 0;
+    this.winShown = false;
+    this.show('play');
+    this.updateHud(true);
+    const def = SIM.LEVELS[li];
+    const wn = THEMES[Math.floor(li / 5)].name;
+    this.banner(`<b>Level ${li + 1}</b> · ${wn}` + (def.hint ? `<br>${def.hint}` : ''), def.hint ? 5 : 2);
+    this.acc = 0;
+  },
+  banner(html, secs) { const b = $('banner'); b.innerHTML = html; b.classList.remove('hidden'); b.style.opacity = 1; this.bannerT = secs; },
+  hideBanner() { $('banner').classList.add('hidden'); this.bannerT = 0; },
+
+  pause() {
+    if (this.state !== 'play') return;
+    Input.releaseAll();
+    $('pauseInfo').textContent = `Level ${this.li + 1} · ${this.world.landed}/${this.world.rings.length} Ringe · ${this.world.presses} Wasserstöße`;
+    this.show('pause');
+  },
+  resume() { if (this.state === 'pause') { this.show('play'); this.last = 0; } },
+
+  jetDown(i) {
+    if (this.state !== 'play' || !this.world || this.world.won) return;
+    Input.down[i] = true;
+    $(i ? 'jetR' : 'jetL').classList.add('down');
+    SIM.press(this.world, i);
+    if (this.bannerT > 0.6) this.bannerT = 0.6;
+  },
+  jetUp(i) {
+    Input.down[i] = false;
+    $(i ? 'jetR' : 'jetL').classList.remove('down');
+    if (this.world) SIM.release(this.world, i);
+  },
+
+  starsFor(li, presses) { const st = SIM.LEVELS[li].st; return presses <= st[0] ? 3 : presses <= st[1] ? 2 : 1; },
+  updateHud(force) {
+    const wd = this.world; if (!wd) return;
+    const key = wd.presses * 100 + wd.landed;
+    if (!force && key === this.hudKey) return;
+    this.hudKey = key;
+    $('lvlLabel').textContent = `Level ${this.li + 1}`;
+    $('ringInfo').textContent = `◯ ${wd.landed}/${wd.rings.length}`;
+    const s = this.starsFor(this.li, wd.presses);
+    $('pressInfo').innerHTML = `💧 ${wd.presses}&nbsp;<span id="starInfo">${'★'.repeat(s)}<span style="opacity:.3">${'★'.repeat(3 - s)}</span></span>`;
+  },
+
+  onWin() {
+    const wd = this.world, li = this.li;
+    const stars = this.starsFor(li, wd.presses);
+    const prev = Save.data.stars[li] || 0;
+    Save.data.stars[li] = Math.max(prev, stars);
+    Save.data.unlocked = Math.max(Save.data.unlocked, Math.min(50, li + 2));
+    Save.store();
+    AudioFX.win();
+    setTimeout(() => {
+      if (this.world !== wd) return;
+      Input.releaseAll();
+      $('winTitle').textContent = li === 49 ? 'Alle Level geschafft! 🎉' : `Level ${li + 1} geschafft!`;
+      $('winStars').innerHTML = [0, 1, 2].map(k => `<span class="${k < stars ? '' : 'off'}">★</span>`).join('');
+      $('winPresses').textContent = `${wd.presses} Wasserstöße`;
+      const st = SIM.LEVELS[li].st;
+      $('winHint').textContent = stars < 3 ? `3 Sterne: höchstens ${st[0]} Stöße · 2 Sterne: höchstens ${st[1]}` : 'Perfekt!';
+      $('btnNext').classList.toggle('hidden', li >= 49);
+      this.show('win');
+    }, 900);
+  },
+
+  handleEvents(wd) {
+    for (const e of wd.events) {
+      switch (e.type) {
+        case 'press': AudioFX.press(); break;
+        case 'thread': AudioFX.click(); FX.add('thread', e.x, e.y); break;
+        case 'land': AudioFX.land(); FX.add('land', e.x, e.y); break;
+        case 'reject': AudioFX.reject(); FX.add('reject', e.x, e.y); break;
+        case 'bonk': AudioFX.bonk(); break;
+        case 'win': this.onWin(); break;
+      }
+    }
+    wd.events.length = 0;
+  },
+
+  /* Spielschleife: Physik mit fester Schrittweite, Rendern pro Frame */
+  frame(ts) {
+    requestAnimationFrame(t => this.frame(t));
+    let dt = this.last ? (ts - this.last) / 1000 : 1 / 60;
+    this.last = ts;
+    if (dt > 0.1) dt = 0.1;
+    this.fpsAcc += dt; this.fpsN++;
+    if (this.fpsAcc >= 0.5) { this.fps = this.fpsN / this.fpsAcc; this.fpsAcc = 0; this.fpsN = 0; }
+
+    let wd = this.world;
+    if (this.state === 'play' && wd) {
+      wd.tilt = Input.tilt;
+      this.acc += dt;
+      let n = 0;
+      while (this.acc >= SIM.DT && n < 14) { SIM.step(wd); this.acc -= SIM.DT; n++; }
+      if (n >= 14) this.acc = 0;
+      this.handleEvents(wd);
+      this.updateHud(false);
+      if (this.bannerT > 0) { this.bannerT -= dt; if (this.bannerT <= 0) this.hideBanner(); else if (this.bannerT < 0.4) $('banner').style.opacity = this.bannerT / 0.4; }
+    } else if (this.state === 'start' || this.state === 'levels') {
+      // Demo im Hintergrund des Menüs
+      wd = this.menuWorld;
+      this.menuT += dt;
+      if (this.menuT > 2.6) { this.menuT = 0; const i = Math.random() < 0.5 ? 0 : 1; SIM.press(wd, i); setTimeout(() => SIM.release(wd, i), 200 + Math.random() * 600); }
+      this.acc += dt; let n = 0;
+      while (this.acc >= SIM.DT && n < 14) { SIM.step(wd); this.acc -= SIM.DT; n++; }
+      if (n >= 14) this.acc = 0;
+      wd.events.length = 0;
+      if (wd.won || wd.t > 120) { this.menuWorld = SIM.createWorld(0, (Math.random() * 1e6) | 0); }
+    }
+    // Strahl-Visualisierung: Blasen, Ton, Leistungsring an den Knöpfen
+    if (wd) {
+      const running = this.state === 'play' || this.state === 'start' || this.state === 'levels';
+      for (let i = 0; i < 2; i++) {
+        const out = wd.jets[i].out, nz = SIM.NOZZLES[i];
+        if (running && out > 0.05) {
+          const k = out * 60 * dt;
+          for (let q = 0; q < k || Math.random() < k - q; q++) Bubbles.spawn(nz.x + (Math.random() - 0.5) * 12, nz.y + 8, Math.random() < 0.35);
+          if (this.state === 'play' && Math.random() < out * dt * 9) AudioFX.bubble();
+        }
+        AudioFX.jetLevel(i, this.state === 'play' ? out : 0);
+        // Leistungsanzeige am Knopf (nur bei Änderung schreiben)
+        const pw = this.state === 'play' && wd.jets[i].held ? Math.round(Math.min(1, out) * 20) * 5 : 0;
+        if (pw !== this.pwCache[i]) { this.pwCache[i] = pw; $(i ? 'jetR' : 'jetL').firstElementChild.style.setProperty('--p', pw + '%'); }
+      }
+      if (running) { Bubbles.update(dt, wd); FX.update(dt); }
+    }
+    if (this.state !== 'pause') Deco.update(dt);
+    render(wd, this.th, dt);
+    if (this.debug) this.debugPanel(wd);
+  },
+
+  debugPanel(wd) {
+    const el = $('debug');
+    if (!this.dbgBuilt) {
+      this.dbgBuilt = true;
+      el.innerHTML = '<div id="dbgTxt"></div><button id="dbgShapes">Formen</button><button id="dbgPrev">◀ Lvl</button><button id="dbgNext">Lvl ▶</button><button id="dbgWin">Sieg</button>';
+      $('dbgShapes').onclick = () => { this.showShapes = !this.showShapes; };
+      $('dbgPrev').onclick = () => this.startLevel(Math.max(0, this.li - 1));
+      $('dbgNext').onclick = () => this.startLevel(Math.min(49, this.li + 1));
+      $('dbgWin').onclick = () => { if (this.world && !this.world.won) { this.world.won = true; this.world.events.push({ type: 'win' }); } };
+    }
+    if ((this.dbgTick = (this.dbgTick || 0) + 1) % 10) return;
+    $('dbgTxt').textContent = `FPS ${this.fps.toFixed(0)} | L${this.li + 1} | blobs ${wd ? wd.blobs.length : 0} | bubbles ${Bubbles.pool.length}` +
+      (wd ? ` | t ${wd.t.toFixed(1)}s | tilt ${wd.tilt.toFixed(2)}` : '');
+  },
+};
+
+/* App-Icon für den Home-Bildschirm als PNG erzeugen */
+function makeIcon() {
+  try {
+    const c = document.createElement('canvas'); c.width = c.height = 180;
+    const g = c.getContext('2d');
+    g.fillStyle = '#5ec8f2'; g.fillRect(0, 0, 180, 180);
+    const wg = g.createLinearGradient(0, 20, 0, 160); wg.addColorStop(0, '#dff8ff'); wg.addColorStop(1, '#79cfee');
+    g.fillStyle = wg; roundRect(g, 22, 18, 136, 144, 18); g.fill();
+    g.fillStyle = '#fff'; roundRect(g, 86, 70, 8, 86, 4); g.fill();
+    const ring = (y, col) => { g.lineWidth = 10; g.strokeStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(90, y, 31, 9, 0, 0, 7); g.stroke(); g.lineWidth = 8; g.strokeStyle = col; g.stroke(); };
+    ring(146, '#ffc93c'); ring(128, '#3ec1d3'); ring(58, '#ff5d8f');
+    $('appleIcon').href = c.toDataURL('image/png');
+  } catch (e) {}
+}
+
+Game.init();
+</script>
+</body>
+</html>
