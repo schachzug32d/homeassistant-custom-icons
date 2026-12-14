@@ -170,8 +170,31 @@ last:
   ha_csv: data/lastprofil_ha.csv
   ha_entity: sensor.hausverbrauch_leistung   # offen: Entity des Hausverbrauchs (W)
   jahresverbrauch_kwh: 5000    # offen! Platzhalter Haushalt ohne E-Auto
-  ev_jahresverbrauch_kwh: 0    # offen: E-Auto-Laden (Wallbox) separat
+  ev_jahresverbrauch_kwh: 0    # nur Platzhalter-Sensitivität; E-Auto separat in Abschnitt eauto
   ev_ladestunden: [18, 19, 20, 21]
+
+# -----------------------------------------------------------------------------
+# E-Auto (Wallbox Sungrow AC22E)
+# -----------------------------------------------------------------------------
+eauto:
+  aktiv: true
+  modell: "VW ID.4"
+  fahrleistung_km_a: 15000     # belegt (Betreiber, ca.)
+  anteil_zuhause: 0.667        # belegt (Betreiber: ~2/3 der Ladung zu Hause)
+  verbrauch_kwh_100km: 18.0    # Annahme: Jahresmittel ab Fahrzeugakku inkl. Winter/Heizung (ID.4 real ~16–21)
+  ladeverluste: 0.10           # Annahme: AC-Laden 11 kW, Wallbox -> Akku
+  saison_amplitude: 0.20       # Annahme: Januar +20 %, Juli -20 % Verbrauch
+  akku_nutzbar_kwh: 77         # Annahme: ID.4 Pro (Pure: 52) – Variante offen
+  p_max_kw: 11.0               # belegt-ish: ID.4 lädt AC max. 11 kW (AC22E kann 22)
+  p_min_kw: 4.1                # Annahme: 6 A x 3 x 230 V (3-phasig, keine Phasenumschaltung)
+  abwesend_werktags: [7, 17]   # offen! Auto werktags von 7 bis 17 Uhr weg
+  homeoffice_tage: []          # offen! z. B. [0, 4] = Mo + Fr Auto ganztägig zu Hause
+  strategie: abends            # abends | pv_ueberschuss
+  p_abends_kw: 11.0            # Ladeleistung bei Strategie "abends"
+  abend_start: 18              # Laden ab dieser Stunde bis zur Abfahrt
+  ueberschuss_vor_hausspeicher: true  # pv_ueberschuss: Auto vor (true) oder nach (false) dem Sungrow-Speicher
+  puffer_max_kwh: 30           # pv_ueberschuss: ab diesem Ladebedarf wird abends mit p_min nachgeladen
+  speicher_duerfen_auto_laden: true   # dürfen Sungrow/Victron-Speicher ins Auto entladen?
 
 simulation:
   jahre: [2019, 2020, 2021, 2022, 2023]   # PVGIS SARAH3

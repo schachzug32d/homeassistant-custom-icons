@@ -7,6 +7,7 @@ from calc.simulation import Szenario
 
 
 def _df(cfg, n=48, pv=0.0, last=1.0, g=0.0):
+    cfg["eauto"]["aktiv"] = False        # Einzeltests ohne E-Auto
     idx = pd.date_range("2021-06-01", periods=n, freq="h", tz="Europe/Berlin")
     df = pd.DataFrame({"pv_haupt": pv, "pv_balkon": 0.0, "last": last}, index=idx)
     for k in cfg["varianten_garage"]:
@@ -63,3 +64,40 @@ def test_speicher_reduziert_bezug_ohne_leerlauf(cfg):
     b = simulation.simuliere(cfg, df, Szenario("B"))
     s = simulation.simuliere(cfg, df, Szenario("S", victron_kwh=18, mit_victron=True))
     assert s["bezug"].sum() <= b["bezug"].sum() + 1e-6
+
+
+def test_eauto_jahresbedarf(cfg):
+    from calc import eauto
+    # 15000 km * 2/3 * 18 kWh/100 km * 1.1 = 1980 kWh
+    assert eauto.jahresbedarf_kwh(cfg["eauto"]) == pytest.approx(15000 * 0.667 * 0.18 * 1.1, rel=1e-6)
+
+
+@pytest.mark.parametrize("strategie", ["abends", "pv_ueberschuss"])
+def test_eauto_bedarf_wird_gedeckt_und_energie_erhalten(cfg, strategie):
+    cfg["eauto"]["strategie"] = strategie
+    df = simulation.eingangsdaten(cfg, 2021)
+    r = simulation.simuliere(cfg, df, Szenario("S", victron_kwh=18, mit_victron=True))
+    from calc import eauto
+    soll = eauto.tagesbedarf(cfg["eauto"], df.index).sum()
+    assert r["ev"].sum() + r["ev_offen"].iloc[-1] == pytest.approx(soll, rel=1e-9)
+    assert r["ev_offen"].max() <= cfg["eauto"]["puffer_max_kwh"] + 12
+    lhs = r["pv_ac"].sum() + r["bezug"].sum()
+    assert r["v_ent_dc"].sum() > 0 and lhs > r["last"].sum()
+
+
+def test_eauto_nur_zu_hause(cfg):
+    cfg["eauto"]["strategie"] = "pv_ueberschuss"
+    df = simulation.eingangsdaten(cfg, 2021)
+    r = simulation.simuliere(cfg, df, Szenario("B"))
+    from calc import eauto
+    weg = ~eauto.zuhause(cfg["eauto"], df.index)
+    assert r["ev"][weg].sum() == 0
+
+
+def test_eauto_speichersperre(cfg):
+    cfg["eauto"]["speicher_duerfen_auto_laden"] = False
+    df = simulation.eingangsdaten(cfg, 2021)
+    r = simulation.simuliere(cfg, df, Szenario("B"))
+    nacht = df.index.hour < 5
+    # nachts kein PV -> Autoladen vollständig direkt aus dem Netz
+    assert r["ev_netz_direkt"][nacht].sum() == pytest.approx(r["ev"][nacht].sum(), rel=1e-9)

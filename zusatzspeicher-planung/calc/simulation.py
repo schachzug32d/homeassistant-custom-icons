@@ -16,7 +16,7 @@ import numpy as np
 import pandas as pd
 
 from .common import anzahl_jahre, load_config, load_pvgis
-from . import lastprofil
+from . import eauto, lastprofil
 
 
 @dataclass
@@ -75,7 +75,18 @@ def simuliere(cfg: dict, df: pd.DataFrame, sz: Szenario, heizung_kw: pd.Series |
 
     n = len(df)
     res = {k: np.zeros(n) for k in ("bezug", "einsp", "sg_lad", "sg_ent", "v_lad_ac", "v_lad_dc",
-                                     "v_ent_dc", "g_ac", "soc_sg", "soc_v", "abgeregelt")}
+                                     "v_ent_dc", "g_ac", "soc_sg", "soc_v", "abgeregelt",
+                                     "ev", "ev_pv", "ev_netz_direkt", "ev_offen")}
+    e = cfg.get("eauto", {})
+    ev_an = bool(e.get("aktiv"))
+    if ev_an:
+        ev_neu = eauto.tagesbedarf(e, df.index)
+        ev_home = eauto.zuhause(e, df.index)
+        ev_abend = eauto.ladefenster_abends(e, df.index)
+        ev_pv_modus = e["strategie"] == "pv_ueberschuss"
+        ev_speicher = e["speicher_duerfen_auto_laden"]
+        ev_vor_speicher = e.get("ueberschuss_vor_hausspeicher", True)
+    ev_d, ev_not = 0.0, False
     soc_sg, soc_v = cap_sg * 0.5, cap_v * 0.5
     reihenfolge = (["victron", "sungrow"] if s.get("prioritaet_entladen", "victron") == "victron"
                    else ["sungrow", "victron"])
@@ -83,6 +94,38 @@ def simuliere(cfg: dict, df: pd.DataFrame, sz: Szenario, heizung_kw: pd.Series |
         net = pv_ac[i] - last[i]
         g = g_dc[i]
         inv_frei = p_inv
+        ev_direkt = 0.0                      # E-Auto-Last, die an den Speichern vorbei aus dem Netz kommt
+        if ev_an:
+            ev_d += ev_neu[i]
+            ev = 0.0
+            if ev_home[i] and ev_d > 1e-9:
+                if ev_pv_modus:
+                    if ev_vor_speicher and net >= e["p_min_kw"]:   # Überschussladen vor den Hausspeichern
+                        ev = min(net, e["p_max_kw"], ev_d)
+                        res["ev_pv"][i] = ev
+                    elif ev_vor_speicher or net < e["p_min_kw"]:
+                        if ev_d > e["puffer_max_kwh"]:
+                            ev_not = True
+                        if ev_not and ev_abend[i]:
+                            ev = min(e["p_min_kw"], ev_d)
+                        if ev_d <= e["puffer_max_kwh"] / 2:
+                            ev_not = False
+                elif ev_abend[i]:
+                    ev = min(e["p_abends_kw"], ev_d)
+            ev_d -= ev
+            res["ev"][i] = ev
+            res["ev_offen"][i] = ev_d
+            if ev > 0 and not res["ev_pv"][i]:
+                # Feste Ladelast: PV deckt zuerst; den Rest Speicher (falls erlaubt) oder direkt Netz
+                pv_anteil = min(ev, max(net, 0.0))
+                rest = ev - pv_anteil
+                net -= pv_anteil
+                if ev_speicher:
+                    net -= rest
+                else:
+                    ev_direkt = rest
+            else:
+                net -= ev
         # 1) Garagen-PV deckt Defizit über Victron-WR
         if net < 0 and g > 0:
             ac = min(g * eta_inv, -net, inv_frei)
@@ -91,6 +134,12 @@ def simuliere(cfg: dict, df: pd.DataFrame, sz: Szenario, heizung_kw: pd.Series |
             # 2) Sungrow-Speicher
             c = min(net, p_sg, (cap_sg - soc_sg) / eta_sg_c)
             soc_sg += c * eta_sg_c; net -= c; res["sg_lad"][i] = c
+            # 2b) E-Auto-Überschussladen NACH dem Sungrow-Speicher (falls so eingestellt)
+            if (ev_an and ev_pv_modus and not ev_vor_speicher and ev_home[i]
+                    and ev_d > 1e-9 and net >= e["p_min_kw"]):
+                ev = min(net, e["p_max_kw"], ev_d)
+                ev_d -= ev; net -= ev
+                res["ev"][i] += ev; res["ev_pv"][i] += ev; res["ev_offen"][i] = ev_d
         # 3) Garagen-PV DC -> Victron-Speicher
         if g > 0 and cap_v > 0:
             c = min(g * eta_mppt, (cap_v - soc_v) / eta_b)
@@ -116,11 +165,13 @@ def simuliere(cfg: dict, df: pd.DataFrame, sz: Szenario, heizung_kw: pd.Series |
                 elif wer == "sungrow":
                     d = min(-net, p_sg, soc_sg * eta_sg_d)
                     soc_sg -= d / eta_sg_d; net += d; res["sg_ent"][i] = d
-        res["bezug"][i] = max(0.0, -net)
+        res["bezug"][i] = max(0.0, -net) + ev_direkt
+        res["ev_netz_direkt"][i] = ev_direkt
         res["einsp"][i] = max(0.0, net)
         res["soc_sg"][i], res["soc_v"][i] = soc_sg, soc_v
     out = pd.DataFrame(res, index=df.index)
-    out["last"] = last
+    out["last"] = last + out["ev"].to_numpy()
+    out["hauslast"] = last
     out["pv_ac"] = pv_ac
     out["garage_dc"] = g_dc
     return out
@@ -170,6 +221,7 @@ def lauf(cfg=None) -> dict:
                 "zyklen_victron": v_ent / sz.victron_kwh if sz.victron_kwh else 0.0,
                 "sungrow_zyklen": r["sg_ent"].sum() / (cfg["bestand"]["sungrow_speicher_kwh"]),
                 "garage_dc_kwh": r["garage_dc"].sum(), "abgeregelt_kwh": r["abgeregelt"].sum(),
+                "ev_kwh": r["ev"].sum(), "ev_pv_kwh": r["ev_pv"].sum(),
             })
             d = pd.DataFrame({
                 "weniger_bezug_kwh": basis["bezug"] - m["bezug"],

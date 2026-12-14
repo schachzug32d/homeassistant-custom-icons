@@ -30,6 +30,7 @@ zufällige Lastaufteilung.
 | Garagen-PV (DC) | lädt immer direkt den Victron-Speicher | MPPT am Victron-DC-Bus. Bei Sollwert 0 geht die Garagen-PV in die Batterie. Ist die voll, regelt der MPPT ab. |
 | Defizit / Nacht | 1. Victron, 2. Sungrow, 3. Netz | Victron-Sollwert = Hauslast − Marge, bis SoC_min erreicht ist |
 | Variante „Sungrow zuerst“ | 1. Sungrow, 2. Victron | `input_number.zs_sg_soc_entladefreigabe` z. B. 10 %: Victron entlädt erst, wenn der Sungrow fast leer ist. Laut Simulation gleicher Netzbezug bei deutlich weniger Wandlungsverlusten (siehe `ergebnisse.md` §3) → **Empfehlung**; Default bleibt 100 % (= Vorgabe Victron zuerst) |
+| E-Auto (ID.4, AC22E) | Die Wallbox ist Teil der Hauslast. Ob der Victron das Auto mitversorgt, schaltet `input_boolean.zs_speicher_ins_auto` (Default EIN). | Ist es AUS, wird `sensor.zs_wallbox_w` aus dem Entlade-Sollwert herausgerechnet. Der Victron schafft höchstens 4,6 kW, bei 11 kW Ladeleistung deckt der Sungrow bzw. das Netz den Rest. PV-Überschussladen bleibt Sache der Sungrow/AC22E-Logik. Laut Simulation ist der entscheidende Hebel, dass der **Sungrow-Speicher** ins Auto entladen darf (`ergebnisse.md`, E-Auto-Tabelle, Fall A vs. C) |
 | Netzladen | nie | kein Zustand mit positivem Netzbezug für den Victron. Ladesollwert ≤ Überschuss (EEG, siehe formales.md) |
 
 ## 3. Zustandsautomat

@@ -8,6 +8,7 @@
 | Hybrid-WR | Sungrow SH10RT-V112 (10 kW) + SBR128 (12,8 kWh) |
 | PV Hauptdach | 16 kWp Ost/West (≈ 80°/260°, 30–33°), Eging 400 W EG-M54-HLV |
 | Netzmessung | Sungrow iHomeManager (Regelpunkt des Sungrow) |
+| E-Auto | VW ID.4, ≈ 15.000 km/a, ≈ 2/3 zu Hause geladen (≈ 1.980 kWh/a an der Wallbox, Verbrauch angenommen) |
 | Weitere | Wallbox Sungrow AC22E, Balkon-PV APsystems EZ1, Home Assistant (Sungrow per Modbus), n8n |
 
 ## Geplant (Planungsstand dieses Repos)
@@ -38,7 +39,7 @@ flowchart TB
 |---|---|---|---|
 | 1 | Spannungsfenster 15–18S | `calc/spannung.py` | `ergebnisse.md` §1 |
 | 2 | PV Garage: Belegung, Strings, Ertrag | `calc/pv_garage.py`, `data/pvgis/` | `ergebnisse.md` §2 |
-| 3 | Energiebilanz stündlich | `calc/simulation.py`, `calc/lastprofil.py` | `ergebnisse.md` §3 |
+| 3 | Energiebilanz stündlich | `calc/simulation.py`, `calc/lastprofil.py`, `calc/eauto.py` | `ergebnisse.md` §3 |
 | 4 | Steuerung Sungrow ↔ Victron | – | `steuerung.md`, `ha/packages/` |
 | 5 | Frostschutz | `calc/frostschutz.py` | `elektrik.md` §5, `ergebnisse.md` §5 |
 | 6 | Elektrik/Schutz | `calc/elektrik.py` | `elektrik.md`, `ergebnisse.md` §6 |

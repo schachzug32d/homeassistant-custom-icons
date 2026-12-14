@@ -21,6 +21,11 @@ input_boolean:
   zs_freigabe:
     name: "Zusatzspeicher Freigabe Automatik"
     icon: mdi:battery-sync
+  zs_speicher_ins_auto:
+    # EIN: Victron darf auch die Wallbox (ID.4) mitversorgen (laut Simulation sinnvoll).
+    # AUS: Wallbox-Leistung wird aus der Vorsteuergröße herausgerechnet.
+    name: "Zusatzspeicher darf E-Auto laden"
+    icon: mdi:car-electric
   zs_reserve_aktiv:
     name: "Zusatzspeicher Reserve (Entladesperre SoC)"
     icon: mdi:battery-lock
@@ -111,6 +116,12 @@ template:
         device_class: power
         # APsystems-EZ1-Integration (lokale API); fehlt sie -> 0 (Hauslast tagsüber zu niedrig)
         state: "{{ states('sensor.ez1_total_output_power') | float(0) }}"
+      - name: zs_wallbox_w
+        unique_id: zs_wallbox_w
+        unit_of_measurement: W
+        device_class: power
+        # offen: Ladeleistung der AC22E (Sungrow-Integration / iSolarCloud / OCPP)
+        state: "{{ states('sensor.wallbox_charging_power') | float(0) }}"
       - name: zs_victron_ac_w
         unique_id: zs_victron_ac_w
         unit_of_measurement: W
@@ -156,7 +167,9 @@ template:
             {% set ue = states('sensor.zs_ueberschuss_lp') | float(0) - marge %}
             {{ - ([ [ue, 0] | max, states('input_number.zs_p_laden_max') | float ] | min) | round(0) }}
           {% elif z == 'ENTLADEN' %}
-            {% set last = states('sensor.zs_hauslast_lp') | float(0) - marge %}
+            {% set wb = 0 if is_state('input_boolean.zs_speicher_ins_auto', 'on')
+                       else states('sensor.zs_wallbox_w') | float(0) %}
+            {% set last = states('sensor.zs_hauslast_lp') | float(0) - wb - marge %}
             {{ ([ [last, 0] | max, states('input_number.zs_p_entladen_max') | float ] | min) | round(0) }}
           {% else %}
             0

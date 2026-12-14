@@ -37,6 +37,12 @@ stammen und **nicht live geprüft** wurden (kein Zugriff auf die Herstellerseite
 | G5 | Tragreserve Dach | – | **offen** | Statik | Ballast, Machbarkeit |
 | S1 | Sungrow SBR128 nutzbar / Leistung | 12,8 kWh × 95 % / 6,4 kW | Annahme | SoC-Min 5 % angenommen; Leistung prüfen | Simulation |
 | L1 | Lastprofil | synthetisch, 5000 kWh/a, kein E-Auto | **offen (Platzhalter)** | `calc/lastprofil.py` | **sehr hoch:** Ergebnis Energiebilanz |
+| EV1 | E-Auto | VW ID.4, 15.000 km/a, 2/3 zu Hause | belegt | Betreiber | **hoch** |
+| EV2 | Verbrauch ID.4 | 18 kWh/100 km Jahresmittel ab Akku, Winter +20 %, Sommer −20 % | **Annahme** | typischer Realverbrauch 16–21 kWh/100 km; eigenen Wert aus dem Fahrzeug/der App eintragen | Bedarf ≈ 1.980 kWh/a |
+| EV3 | Ladeverluste | 10 % | Annahme | AC 11 kW; bei 4,1 kW eher höher | Bedarf |
+| EV4 | Ladeleistung | max. 11 kW, min. 4,1 kW (6 A, 3-phasig) | belegt-ish / Annahme | ID.4-Bordlader 11 kW; Mindeststrom bzw. Phasenumschaltung der AC22E offen | Überschussladen |
+| EV5 | Anwesenheit Auto | werktags 7–17 Uhr weg, Wochenende zu Hause | **offen** | – | **hoch** für Überschussladen |
+| EV6 | Akku ID.4 | 77 kWh nutzbar (Pro) | Annahme | Pure: 52 kWh | Puffer für Überschussladen |
 | F1 | Garagentemperatur | 24-h-Mittel außen + 3 K | Annahme | unbeheizte, angebaute Garage | Heizenergie |
 | F2 | Auslegungs-Außentemperatur | −16 °C | Annahme | Normaußentemperatur Leipzig ca. −14…−16 °C (DIN/TS 12831-1, prüfen) | Heizleistung |
 | E1 | Belastbarkeit Cu-Leitungen | Tabelle in config | Annahme | konservativ, EFK prüft nach VDE 0298-4 | Querschnitt |

@@ -70,49 +70,74 @@ Na-Speicher nutzbar 18.9 kWh; Last enthält bei Victron-Szenarien Leerlauf (20 W
 
 | | last_kwh | bezug_kwh | einsp_kwh | autarkie | victron_entladen_kwh | zyklen_victron | sungrow_zyklen | garage_dc_kwh | Δ Bezug | €/a |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Bestand | 4999 | 723 | 10169 | 86 | 0 | 0 | 152 | 0 | 0 | 0 |
-| + Na-Speicher (ohne Garagen-PV) | 5181 | 670 | 9769 | 87 | 1752 | 92 | 36 | 0 | 53 | -15 |
-| + Garagen-PV flach ohne Speicher | 4999 | 708 | 12337 | 86 | 0 | 0 | 151 | 2321 | 15 | 178 |
-| + Na-Speicher + Garagen-PV flach | 5181 | 559 | 11867 | 89 | 1931 | 102 | 30 | 2321 | 163 | 188 |
-| + Garagen-PV ow10 ohne Speicher | 4999 | 708 | 12320 | 86 | 0 | 0 | 151 | 2303 | 15 | 177 |
-| + Na-Speicher + Garagen-PV ow10 | 5181 | 559 | 11850 | 89 | 1930 | 102 | 30 | 2303 | 164 | 187 |
-| + Garagen-PV ow15 ohne Speicher | 4999 | 708 | 12304 | 86 | 0 | 0 | 151 | 2286 | 15 | 176 |
-| + Na-Speicher + Garagen-PV ow15 | 5181 | 558 | 11834 | 89 | 1931 | 102 | 30 | 2286 | 164 | 186 |
+| Bestand | 6980 | 1669 | 9023 | 76 | 0 | 0 | 233 | 0 | 0 | 0 |
+| + Na-Speicher (ohne Garagen-PV) | 7162 | 1406 | 8327 | 80 | 2450 | 129 | 82 | 0 | 263 | 29 |
+| + Garagen-PV flach ohne Speicher | 6980 | 1651 | 11186 | 76 | 0 | 0 | 232 | 2321 | 19 | 179 |
+| + Na-Speicher + Garagen-PV flach | 7162 | 1232 | 10379 | 83 | 2711 | 143 | 75 | 2321 | 437 | 248 |
+| + Garagen-PV ow10 ohne Speicher | 6980 | 1650 | 11169 | 76 | 0 | 0 | 232 | 2303 | 19 | 178 |
+| + Na-Speicher + Garagen-PV ow10 | 7162 | 1232 | 10361 | 83 | 2711 | 143 | 75 | 2303 | 438 | 247 |
+| + Garagen-PV ow15 ohne Speicher | 6980 | 1650 | 11153 | 76 | 0 | 0 | 232 | 2286 | 19 | 177 |
+| + Na-Speicher + Garagen-PV ow15 | 7162 | 1231 | 10344 | 83 | 2711 | 143 | 74 | 2286 | 438 | 246 |
 
 Monatswirkung „+ Na-Speicher (ohne Garagen-PV)“ gegenüber Bestand [kWh]:
 
 | | Jan | Feb | Mär | Apr | Mai | Jun | Jul | Aug | Sep | Okt | Nov | Dez |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| weniger_bezug_kwh | -3 | 29 | 7 | 0 | 0 | 0 | 0 | 0 | 0 | 18 | 19 | -16 |
-| weniger_einsp_kwh | 9 | 79 | 51 | 32 | 29 | 26 | 27 | 29 | 33 | 52 | 32 | 0 |
-| victron_entladen_kwh | 22 | 167 | 266 | 190 | 148 | 122 | 123 | 153 | 196 | 261 | 102 | 0 |
+| weniger_bezug_kwh | -4 | 64 | 87 | 12 | 3 | 0 | 0 | 0 | 12 | 83 | 22 | -16 |
+| weniger_einsp_kwh | 8 | 113 | 147 | 57 | 43 | 37 | 38 | 41 | 54 | 123 | 36 | 0 |
+| victron_entladen_kwh | 16 | 139 | 330 | 305 | 270 | 240 | 246 | 275 | 310 | 272 | 47 | 0 |
 
 Monatswirkung „+ Na-Speicher + Garagen-PV ow10“ gegenüber Bestand [kWh]:
 
 | | Jan | Feb | Mär | Apr | Mai | Jun | Jul | Aug | Sep | Okt | Nov | Dez |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| weniger_bezug_kwh | 29 | 46 | 8 | 0 | 0 | 0 | 0 | 0 | 0 | 18 | 48 | 14 |
-| weniger_einsp_kwh | 9 | 13 | -125 | -230 | -290 | -316 | -286 | -237 | -170 | -59 | 10 | 0 |
-| victron_entladen_kwh | 61 | 220 | 270 | 188 | 146 | 120 | 121 | 151 | 195 | 268 | 161 | 29 |
+| weniger_bezug_kwh | 31 | 104 | 94 | 12 | 3 | 0 | 0 | 0 | 12 | 99 | 69 | 14 |
+| weniger_einsp_kwh | 8 | 74 | -25 | -211 | -280 | -309 | -278 | -229 | -150 | 30 | 31 | 0 |
+| victron_entladen_kwh | 48 | 197 | 357 | 304 | 268 | 239 | 244 | 273 | 311 | 326 | 116 | 28 |
 
 ### Entlade-Priorität: Victron zuerst vs. Sungrow zuerst
 
 | Priorität | Szenario | Bezug [kWh] | Einspeisung [kWh] | Zyklen Na/a | Zyklen Sungrow/a |
 |---|---|---|---|---|---|
-| victron zuerst | + Na-Speicher (ohne Garagen-PV) | 670 | 9769 | 92 | 36 |
-| victron zuerst | + Na-Speicher + Garagen-PV ow10 | 559 | 11850 | 102 | 30 |
-| sungrow zuerst | + Na-Speicher (ohne Garagen-PV) | 666 | 9911 | 6 | 156 |
-| sungrow zuerst | + Na-Speicher + Garagen-PV ow10 | 558 | 11967 | 12 | 155 |
+| victron zuerst | + Na-Speicher (ohne Garagen-PV) | 1406 | 8327 | 129 | 82 |
+| victron zuerst | + Na-Speicher + Garagen-PV ow10 | 1232 | 10361 | 143 | 75 |
+| sungrow zuerst | + Na-Speicher (ohne Garagen-PV) | 1406 | 8514 | 20 | 235 |
+| sungrow zuerst | + Na-Speicher + Garagen-PV ow10 | 1238 | 10520 | 28 | 234 |
 
-### Sensitivität Verbrauch (Platzhalterprofil skaliert)
+### E-Auto VW ID.4: Ladestrategien
+
+15000 km/a, davon 67% zu Hause geladen, 18.0 kWh/100 km (**Annahme**) + 10% Ladeverluste → **1981 kWh/a an der Wallbox** (Winter +20%, Sommer −20%). Auto werktags 7–17 Uhr weg (**offen**). Bestand = jeweils gleiche Ladestrategie ohne Zusatzsystem.
+
+| Ladestrategie | Szenario | Auto [kWh] | davon PV-Überschuss [kWh] | Netzbezug [kWh] | Autarkie [%] | Δ Bezug [kWh] | €/a ggü. Bestand | Zyklen Na/a |
+|---|---|---|---|---|---|---|---|---|
+| A: abends 11 kW, Speicher dürfen ins Auto | Bestand | 1981 | 0 | 1669 | 76 | 0 | 0 | 0 |
+| A: abends 11 kW, Speicher dürfen ins Auto | + Na-Speicher (ohne Garagen-PV) | 1981 | 0 | 1406 | 80 | 263 | 29 | 129 |
+| A: abends 11 kW, Speicher dürfen ins Auto | + Garagen-PV ow10 ohne Speicher | 1981 | 0 | 1650 | 76 | 19 | 178 | 0 |
+| A: abends 11 kW, Speicher dürfen ins Auto | + Na-Speicher + Garagen-PV ow10 | 1981 | 0 | 1232 | 83 | 438 | 247 | 143 |
+| B: abends 4,1 kW, Speicher dürfen ins Auto | Bestand | 1981 | 0 | 1669 | 76 | 0 | 0 | 0 |
+| B: abends 4,1 kW, Speicher dürfen ins Auto | + Na-Speicher (ohne Garagen-PV) | 1981 | 0 | 1406 | 80 | 263 | 27 | 139 |
+| B: abends 4,1 kW, Speicher dürfen ins Auto | + Garagen-PV ow10 ohne Speicher | 1981 | 0 | 1650 | 76 | 19 | 178 | 0 |
+| B: abends 4,1 kW, Speicher dürfen ins Auto | + Na-Speicher + Garagen-PV ow10 | 1981 | 0 | 1232 | 83 | 437 | 245 | 154 |
+| C: abends 11 kW, Speicher gesperrt | Bestand | 1981 | 0 | 2703 | 61 | 0 | 0 | 0 |
+| C: abends 11 kW, Speicher gesperrt | + Na-Speicher (ohne Garagen-PV) | 1981 | 0 | 2651 | 63 | 53 | -15 | 92 |
+| C: abends 11 kW, Speicher gesperrt | + Garagen-PV ow10 ohne Speicher | 1981 | 0 | 2689 | 61 | 15 | 177 | 0 |
+| C: abends 11 kW, Speicher gesperrt | + Na-Speicher + Garagen-PV ow10 | 1981 | 0 | 2540 | 65 | 164 | 187 | 102 |
+| D: PV-Überschuss (werktags 7–17 weg) | Bestand | 1959 | 936 | 1700 | 76 | 0 | 0 | 0 |
+| D: PV-Überschuss (werktags 7–17 weg) | + Na-Speicher (ohne Garagen-PV) | 1960 | 926 | 1445 | 80 | 255 | 32 | 90 |
+| D: PV-Überschuss (werktags 7–17 weg) | + Garagen-PV ow10 ohne Speicher | 1959 | 936 | 1685 | 76 | 15 | 177 | 0 |
+| D: PV-Überschuss (werktags 7–17 weg) | + Na-Speicher + Garagen-PV ow10 | 1960 | 926 | 1281 | 82 | 419 | 247 | 102 |
+| E: PV-Überschuss + 2 Homeoffice-Tage | Bestand | 1958 | 1092 | 1567 | 77 | 0 | 0 | 0 |
+| E: PV-Überschuss + 2 Homeoffice-Tage | + Na-Speicher (ohne Garagen-PV) | 1963 | 1090 | 1414 | 80 | 153 | 8 | 88 |
+| E: PV-Überschuss + 2 Homeoffice-Tage | + Garagen-PV ow10 ohne Speicher | 1958 | 1092 | 1552 | 78 | 15 | 177 | 0 |
+| E: PV-Überschuss + 2 Homeoffice-Tage | + Na-Speicher + Garagen-PV ow10 | 1963 | 1090 | 1252 | 82 | 315 | 223 | 99 |
+
+### Sensitivität Haushaltsverbrauch (Platzhalterprofil skaliert)
 
 | | Bezug Bestand [kWh] | Δ Bezug Speicher [kWh] | Δ Bezug Speicher+GaragePV [kWh] | Δ Bezug nur GaragePV [kWh] | Zyklen/a Na | €/a Speicher | €/a Speicher+GaragePV | €/a nur GaragePV |
 |---|---|---|---|---|---|---|---|---|
-| 4.000 kWh, kein E-Auto | 414 | 27 | 111 | 9 | 81 | -20 | 176 | 175 |
-| 5.000 kWh, kein E-Auto (Default) | 723 | 53 | 164 | 15 | 92 | -15 | 187 | 177 |
-| 7.000 kWh, kein E-Auto | 1503 | 128 | 300 | 31 | 111 | -0 | 217 | 181 |
-| 5.000 kWh + 2.500 kWh E-Auto abends | 1843 | 347 | 537 | 24 | 141 | 46 | 268 | 179 |
-| 5.000 kWh + 5.000 kWh E-Auto abends | 3728 | 1130 | 1424 | 69 | 179 | 222 | 471 | 190 |
+| Haushalt 4.000 kWh + ID.4 abends | 1197 | 164 | 310 | 11 | 123 | 7 | 218 | 176 |
+| Haushalt 5.000 kWh + ID.4 abends (Default) | 1669 | 263 | 438 | 19 | 129 | 29 | 247 | 178 |
+| Haushalt 7.000 kWh + ID.4 abends | 2754 | 468 | 730 | 39 | 139 | 75 | 314 | 183 |
 
 ## 5. Frostschutz Batteriebox
 

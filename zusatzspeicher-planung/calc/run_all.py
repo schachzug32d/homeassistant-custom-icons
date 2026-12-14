@@ -27,9 +27,9 @@ def wert_eur(cfg, d_bezug, d_einsp):
 
 def sensitivitaet(cfg) -> pd.DataFrame:
     """Jahresverbrauch/E-Auto variieren: Nutzen Speicher + Garagen-PV (ow10)."""
-    fälle = [("4.000 kWh, kein E-Auto", 4000, 0), ("5.000 kWh, kein E-Auto (Default)", 5000, 0),
-             ("7.000 kWh, kein E-Auto", 7000, 0), ("5.000 kWh + 2.500 kWh E-Auto abends", 5000, 2500),
-             ("5.000 kWh + 5.000 kWh E-Auto abends", 5000, 5000)]
+    ev = "ID.4 " + cfg["eauto"]["strategie"] if cfg["eauto"]["aktiv"] else "kein E-Auto"
+    fälle = [(f"Haushalt 4.000 kWh + {ev}", 4000, 0), (f"Haushalt 5.000 kWh + {ev} (Default)", 5000, 0),
+             (f"Haushalt 7.000 kWh + {ev}", 7000, 0)]
     zeilen = []
     for name, j, ev in fälle:
         c = copy.deepcopy(cfg)
@@ -54,6 +54,38 @@ def sensitivitaet(cfg) -> pd.DataFrame:
             "€/a nur GaragePV": wert_eur(cfg, b.bezug_kwh - g.bezug_kwh, b.einsp_kwh - g.einsp_kwh),
         })
     return pd.DataFrame(zeilen).set_index("Fall")
+
+
+EV_FAELLE = [
+    ("A: abends 11 kW, Speicher dürfen ins Auto", dict(strategie="abends", p_abends_kw=11.0, speicher_duerfen_auto_laden=True)),
+    ("B: abends 4,1 kW, Speicher dürfen ins Auto", dict(strategie="abends", p_abends_kw=4.1, speicher_duerfen_auto_laden=True)),
+    ("C: abends 11 kW, Speicher gesperrt", dict(strategie="abends", p_abends_kw=11.0, speicher_duerfen_auto_laden=False)),
+    ("D: PV-Überschuss (werktags 7–17 weg)", dict(strategie="pv_ueberschuss", speicher_duerfen_auto_laden=True)),
+    ("E: PV-Überschuss + 2 Homeoffice-Tage", dict(strategie="pv_ueberschuss", speicher_duerfen_auto_laden=True,
+                                                  homeoffice_tage=[0, 4])),
+]
+EV_SZ = ["Bestand", "+ Na-Speicher (ohne Garagen-PV)", "+ Garagen-PV ow10 ohne Speicher",
+         "+ Na-Speicher + Garagen-PV ow10"]
+
+
+def eauto_vergleich(cfg) -> pd.DataFrame:
+    zeilen = []
+    for name, par in EV_FAELLE:
+        c = copy.deepcopy(cfg)
+        c["eauto"].update(par, aktiv=True)
+        r = simulation.lauf(c)["jahre"].groupby("szenario", sort=False).mean(numeric_only=True)
+        b = r.loc["Bestand"]
+        for sz in EV_SZ:
+            x = r.loc[sz]
+            zeilen.append({
+                "Ladestrategie": name, "Szenario": sz,
+                "Auto [kWh]": x.ev_kwh, "davon PV-Überschuss [kWh]": x.ev_pv_kwh,
+                "Netzbezug [kWh]": x.bezug_kwh, "Autarkie [%]": x.autarkie * 100,
+                "Δ Bezug [kWh]": b.bezug_kwh - x.bezug_kwh,
+                "€/a ggü. Bestand": wert_eur(cfg, b.bezug_kwh - x.bezug_kwh, b.einsp_kwh - x.einsp_kwh),
+                "Zyklen Na/a": x.zyklen_victron,
+            })
+    return pd.DataFrame(zeilen)
 
 
 def main():
@@ -128,7 +160,20 @@ def main():
             x = rr.loc[name]
             out.append(f"| {prio} zuerst | {name} | {x.bezug_kwh:.0f} | {x.einsp_kwh:.0f} | "
                        f"{x.zyklen_victron:.0f} | {x.sungrow_zyklen:.0f} |\n")
-    out.append("\n### Sensitivität Verbrauch (Platzhalterprofil skaliert)\n\n")
+    e = cfg["eauto"]
+    from .eauto import jahresbedarf_kwh
+    out.append(f"\n### E-Auto {e['modell']}: Ladestrategien\n\n"
+               f"{e['fahrleistung_km_a']} km/a, davon {e['anteil_zuhause']:.0%} zu Hause geladen, "
+               f"{e['verbrauch_kwh_100km']} kWh/100 km (**Annahme**) + {e['ladeverluste']:.0%} Ladeverluste "
+               f"→ **{jahresbedarf_kwh(e):.0f} kWh/a an der Wallbox** (Winter +{e['saison_amplitude']:.0%}, "
+               f"Sommer −{e['saison_amplitude']:.0%}). Auto werktags {e['abwesend_werktags'][0]}–"
+               f"{e['abwesend_werktags'][1]} Uhr weg (**offen**). Bestand = jeweils gleiche Ladestrategie ohne Zusatzsystem.\n\n")
+    ev_df = eauto_vergleich(cfg)
+    cols = list(ev_df.columns)
+    out.append("| " + " | ".join(cols) + " |\n|" + "---|" * len(cols) + "\n")
+    for _, row in ev_df.iterrows():
+        out.append("| " + " | ".join(f"{v:.0f}" if isinstance(v, float) else str(v) for v in row) + " |\n")
+    out.append("\n### Sensitivität Haushaltsverbrauch (Platzhalterprofil skaliert)\n\n")
     out.append(_md(sensitivitaet(cfg)))
 
     # 5 Frost

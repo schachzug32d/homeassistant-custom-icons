@@ -8,6 +8,12 @@ Sortiert nach Einfluss auf die Entscheidung. ☐ = offen. Wenn eine Frage beantw
 1. ☐ **Realer Verbrauch und Lastprofil.** Ein Jahr Stundenwerte des Hausverbrauchs aus HA exportieren
    (`data/README.md`). Gibt es eine Wärmepumpe? Wann lädt das E-Auto (tagsüber per PV-Überschuss oder abends)?
    → *Das entscheidet, ob der Zusatzspeicher überhaupt etwas bringt* (siehe Sensitivität in `ergebnisse.md` §3).
+1b. ☐ **E-Auto ID.4:** realer Verbrauch (kWh/100 km laut Fahrzeug oder Wallbox-Zählerstand je Jahr), Akkuvariante
+   (Pure 52 / Pro 77 kWh), **wann das Auto zu Hause steht** (Arbeitszeiten, Homeoffice-Tage), wie heute geladen
+   wird (sofort, abends, PV-Überschuss).
+1c. ☐ **Darf der Sungrow-Speicher heute in die AC22E entladen?** Einstellung in iSolarCloud oder EMS prüfen.
+   Laut Simulation ist das der größte kostenlose Hebel (≈ 1.000 kWh/a Netzbezug, Fall A vs. C). Kann die AC22E
+   beim Überschussladen 1-/3-phasig umschalten (Mindestleistung 1,4 statt 4,1 kW)?
 2. ☐ **Zelldatenblatt Hakadi Na-Ion 3 V/210 Ah:** Lade- und Entladeschlussspannung, OCV-Kurve, Lade- und
    Entladeströme (dauernd/Puls), Lade-Temperaturbereich, Maße, Masse, Innenwiderstand, Anzugsmoment,
    Verspannvorgabe, Zertifikate (UN38.3, IEC 62619).
