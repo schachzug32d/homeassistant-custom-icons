@@ -1,0 +1,37 @@
+pos;gruppe;komponente;typ_vorschlag;menge;einheit;preis_eur_stk;quelle_preis;datum_preis;status;bemerkung
+1;Batterie;Na-Ionen-Zelle 3 V 210 Ah prismatisch;Hakadi;32;Stk;;;;offen;16S x 2 Packs,  Datenblatt fehlt (offene_fragen A2),  ggf. +1-2 Reserve
+2;Batterie;BMS mit CAN zum Wechselrichter;JK Inverter-BMS PB2A16S20P (o. ä.);2;Stk;;;;offen;Na-Ionen-Tauglichkeit klären (A3)
+3;Batterie;Zellverbinder Cu-Busbars passend Zellterminal;;32;Stk;;;;offen;Maß abhängig von Zelle
+4;Batterie;Endplatten + Gewindestangen (Verspannung);DIY;2;Satz;;;;offen;falls Hersteller Verspannung fordert
+5;Batterie;Batteriesicherung DC Class-T 125 A + Halter;;2;Stk;;;;offen;direkt am Pack-Plus,  Ausschaltvermögen >= 20 kA
+6;Batterie;Batterie-Trennschalter DC >= 125 A;;2;Stk;;;;offen;
+7;DC-Verteilung;DC-Sammelschiene / Verteiler 48 V;Victron Lynx Distributor o. ä.;1;Stk;;;;offen;mit Abgangssicherungen
+8;DC-Verteilung;Sicherung Abgang Wechselrichter 125 A;;1;Stk;;;;offen;
+9;DC-Verteilung;Sicherung Abgang MPPT 50 A;;1;Stk;;;;offen;
+10;DC-Verteilung;Leitung 35 mm² flexibel rot/schwarz;H07RN-F / H07V-K;12;m;;;;offen;Länge offen
+11;DC-Verteilung;Leitung 10 mm² flexibel;;4;m;;;;offen;
+12;DC-Verteilung;Rohrkabelschuhe 35/10 mm² + Schrumpfschlauch;;1;Satz;;;;offen;
+13;DC-Verteilung;Vorladewiderstand/-taster;;1;Stk;;;;offen;entfällt bei BMS-Vorladung
+14;Leistungselektronik;Batterie-Wechselrichter/Lader;Victron MultiPlus-II 48/5000/70-50;1;Stk;;;;offen;auf 4,6 kVA begrenzen
+15;Leistungselektronik;GX-Gerät;Victron Cerbo GX (MK2);1;Stk;;;;offen;ESS Mode 3, Modbus-TCP, Node-RED (Venus OS Large)
+16;Leistungselektronik;Solarladeregler;Victron SmartSolar MPPT 150/35;1;Stk;;;;offen;3S2P,  150/45 als Reserve für mehr Module
+17;Leistungselektronik;VE.Direct-Kabel MPPT-GX;;1;Stk;;;;offen;
+18;Leistungselektronik;CAN-Kabel BMS-GX (Belegung beachten);;1;Stk;;;;offen;
+19;PV Garage;PV-Modul;Eging EG-M54-HLV 400 W (wie Bestand);6;Stk;;;;offen;
+20;PV Garage;Flachdach-Montagesystem Ost/West 10° ballastiert;Hersteller-Planungstool;1;Satz;;;;offen;Ballastplan nach Windzone,  Statik!
+21;PV Garage;Bautenschutzmatten;;1;Satz;;;;offen;
+22;PV Garage;Solarkabel 6 mm²;;40;m;;;;offen;
+23;PV Garage;Steckverbinder (gleicher Hersteller wie Modul);;4;Paar;;;;offen;
+24;PV Garage;PV-Lasttrennschalter DC >= 150 V;;1;Stk;;;;offen;
+25;PV Garage;Überspannungsschutz DC Typ 2 (PV);;1;Stk;;;;offen;nach Leitungslänge/Gebäudesituation
+26;AC (EFK);RCD 30 mA (Typ lt. Hersteller) + LS 25 A;;1;Satz;;;;offen;Elektrofachkraft
+27;AC (EFK);Zuleitung UV-Garage;NYM-J 3x4 mm² (o. ä.);;m;;;;offen;Länge und Verlegeart offen,  Elektrofachkraft
+28;AC (EFK);Überspannungsschutz AC Typ 1+2 / Typ 2;;1;Stk;;;;offen;falls nicht vorhanden,  Elektrofachkraft
+29;AC (EFK);Potentialausgleich 6/16 mm² + Klemmen;;1;Satz;;;;offen;Elektrofachkraft
+30;Box;Stahlblechgehäuse / Regal + Gehäuse;DIY;1;Stk;;;;offen;innen ca. 1,4 x 0,6 x 0,5 m
+31;Box;Dämmung 80 mm (PIR/XPS außen bzw. Mineralwolle innen);;5;m²;;;;offen;
+32;Box;Heizmatte Silikon 50 W;;2;Stk;;;;offen;12/48/230 V je Konzept
+33;Box;Thermostat + Übertemperaturbegrenzer;;1;Satz;;;;offen;Ebene 1 Frostschutz
+34;Box;Schaltaktor (Shelly o. ä.);;1;Stk;;;;offen;Ebene 3 (HA)
+35;Box;Rauchmelder (vernetzt);;1;Stk;;;;offen;
+36;Werkzeug/Prüfung;Labornetzteil für Top-Balancing / Kapazitätstester;;1;Stk;;;;offen;falls nicht vorhanden

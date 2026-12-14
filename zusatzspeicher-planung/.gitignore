@@ -1,0 +1,4 @@
+__pycache__/
+.pytest_cache/
+data/lastprofil_ha.csv
+.pytest_cache/

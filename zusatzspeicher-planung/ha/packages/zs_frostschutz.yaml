@@ -1,0 +1,53 @@
+# =============================================================================
+# Frostschutz Batteriebox – HA ist nur die ZWEITE Ebene.
+# Ebene 1 (hardwareseitig, unabhängig von HA): Kapillar-/Digitalthermostat in der Box
+#   schaltet Heizmatten EIN < 5 °C, AUS > 10 °C, plus Übertemperaturbegrenzer (z. B. 40 °C)
+#   in Reihe. Ebene 0: BMS sperrt Laden unter Mindesttemperatur (CCL = 0 über CAN/DVCC).
+# HA überwacht und alarmiert; schaltet optional einen Shelly vor dem Thermostat.
+# =============================================================================
+input_number:
+  zs_heiz_ein:
+    {name: "ZS Heizung EIN unter", min: -10, max: 15, step: 0.5, unit_of_measurement: "°C", initial: 5}
+  zs_heiz_aus:
+    {name: "ZS Heizung AUS über", min: 0, max: 25, step: 0.5, unit_of_measurement: "°C", initial: 10}
+
+automation:
+  - id: zs_heizung_ein
+    alias: "ZS Boxheizung EIN"
+    triggers:
+      - trigger: numeric_state
+        entity_id: sensor.zs_bms_temperatur
+        below: input_number.zs_heiz_ein
+    actions:
+      - action: switch.turn_on
+        target: {entity_id: switch.zs_boxheizung}     # offen: Shelly o. ä.
+
+  - id: zs_heizung_aus
+    alias: "ZS Boxheizung AUS"
+    triggers:
+      - trigger: numeric_state
+        entity_id: sensor.zs_bms_temperatur
+        above: input_number.zs_heiz_aus
+    actions:
+      - action: switch.turn_off
+        target: {entity_id: switch.zs_boxheizung}
+
+  - id: zs_temp_alarm
+    alias: "ZS Temperatur-Alarm"
+    triggers:
+      - trigger: numeric_state
+        entity_id: sensor.zs_bms_temperatur
+        below: 0
+        for: "00:10:00"
+      - trigger: numeric_state
+        entity_id: sensor.zs_bms_temperatur
+        above: 40
+      - trigger: state
+        entity_id: sensor.zs_bms_temperatur
+        to: unavailable
+        for: "00:05:00"
+    actions:
+      - action: persistent_notification.create
+        data:
+          title: "Batteriebox Temperatur"
+          message: "BMS-Temperatur {{ states('sensor.zs_bms_temperatur') }} °C – Heizung/Thermostat prüfen."

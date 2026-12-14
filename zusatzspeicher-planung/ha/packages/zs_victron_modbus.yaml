@@ -1,0 +1,116 @@
+# =============================================================================
+# Zusatzspeicher – Victron GX (Cerbo) per Modbus-TCP  ·  ENTWURF, ungetestet
+# -----------------------------------------------------------------------------
+# Einbinden:  configuration.yaml ->  homeassistant: packages: !include_dir_named packages
+# Registeradressen und Unit-IDs aus der Victron-Liste "CCGX-Modbus-TCP-register-list.xlsx"
+# (Annahme aus Erinnerung – vor Inbetriebnahme Zeile für Zeile gegen die zur
+#  Venus-OS-Version passende Liste prüfen!).
+# Unit-ID des VE.Bus-Geräts: GX -> Einstellungen -> Dienste -> Modbus TCP ->
+#   "Verfügbare Dienste" (typisch 227 oder 228). Unten als 227 eingetragen.
+# Je nach HA-Version heißt der Schlüssel `slave` oder `device_address`.
+# =============================================================================
+modbus:
+  - name: victron_gx
+    type: tcp
+    host: 192.168.1.50          # offen: IP des Cerbo GX (DHCP-Reservierung!)
+    port: 502
+    timeout: 5
+    delay: 1
+    sensors:
+      # ---- com.victronenergy.system (Unit 100) ----------------------------
+      - name: zs_victron_bat_spannung
+        unique_id: zs_victron_bat_spannung
+        slave: 100
+        address: 840
+        data_type: uint16
+        scale: 0.1
+        precision: 2
+        unit_of_measurement: V
+        device_class: voltage
+        scan_interval: 10
+      - name: zs_victron_bat_strom
+        unique_id: zs_victron_bat_strom
+        slave: 100
+        address: 841
+        data_type: int16
+        scale: 0.1
+        precision: 1
+        unit_of_measurement: A
+        device_class: current
+        scan_interval: 10
+      - name: zs_victron_bat_leistung        # + = Laden, − = Entladen (prüfen)
+        unique_id: zs_victron_bat_leistung
+        slave: 100
+        address: 842
+        data_type: int16
+        unit_of_measurement: W
+        device_class: power
+        scan_interval: 5
+      - name: zs_victron_soc
+        unique_id: zs_victron_soc
+        slave: 100
+        address: 843
+        data_type: uint16
+        unit_of_measurement: "%"
+        device_class: battery
+        scan_interval: 10
+      - name: zs_victron_mppt_leistung       # DC-gekoppelte PV (Garage)
+        unique_id: zs_victron_mppt_leistung
+        slave: 100
+        address: 850
+        data_type: uint16
+        unit_of_measurement: W
+        device_class: power
+        scan_interval: 10
+      - name: zs_victron_ess_modus           # Hub4Mode: 1/2 = ESS intern, 3 = External Control
+        unique_id: zs_victron_ess_modus
+        slave: 100
+        address: 2902
+        data_type: uint16
+        scan_interval: 60
+      # ---- com.victronenergy.vebus (Unit 227) -----------------------------
+      - name: zs_victron_ac_in_leistung      # + = Multi bezieht vom Hausnetz (Laden), − = speist ein
+        unique_id: zs_victron_ac_in_leistung
+        slave: 227
+        address: 12                          # "Input power 1" (L1)
+        data_type: int16
+        scale: 10                            # Registerliste: Skalierung 0.1 -> Rohwert*10 = W (prüfen!)
+        unit_of_measurement: W
+        device_class: power
+        scan_interval: 5
+      - name: zs_victron_vebus_zustand       # 0 aus, 3 bulk, 9 inverting, 10 power assist, 11 passthru …
+        unique_id: zs_victron_vebus_zustand
+        slave: 227
+        address: 31
+        data_type: uint16
+        scan_interval: 10
+      - name: zs_victron_vebus_fehler
+        unique_id: zs_victron_vebus_fehler
+        slave: 227
+        address: 32
+        data_type: uint16
+        scan_interval: 10
+      - name: zs_victron_ess_sollwert_l1     # Rückmeldung des zuletzt geschriebenen Werts
+        unique_id: zs_victron_ess_sollwert_l1
+        slave: 227
+        address: 37
+        data_type: int16
+        unit_of_measurement: W
+        scan_interval: 10
+      # ---- Batterie (BMS über CAN, Unit = Batterie-Instanz, typ. 225 / 512) --
+      - name: zs_bms_temperatur
+        unique_id: zs_bms_temperatur
+        slave: 225                           # offen: Unit-ID der Batterie im GX
+        address: 262                         # com.victronenergy.battery /Dc/0/Temperature (prüfen)
+        data_type: int16
+        scale: 0.1
+        precision: 1
+        unit_of_measurement: "°C"
+        device_class: temperature
+        scan_interval: 30
+      - name: zs_bms_alarm_sammel            # offen: Alarm-Register der Batterie (z. B. 264 ff.)
+        unique_id: zs_bms_alarm_sammel
+        slave: 225
+        address: 264
+        data_type: uint16
+        scan_interval: 30

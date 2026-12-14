@@ -1,0 +1,356 @@
+# =============================================================================
+# Zusatzspeicher – Koexistenz Sungrow (Regler am Netzpunkt) ↔ Victron (gesteuert)
+# ENTWURF, ungetestet. Konzept & Zustandsautomat: docs/steuerung.md
+# -----------------------------------------------------------------------------
+# Grundsatz: NUR der Sungrow regelt schnell auf den Netzpunkt (iHomeManager).
+# Victron läuft in ESS Mode 3 (External Control) OHNE eigenen Netzzähler und
+# bekommt von HA langsam (10 s, Rampe, Totband) einen Sollwert, berechnet aus
+# der HAUSLAST (Vorsteuerung) – nicht aus der Netzleistung. Dadurch gibt es
+# keine zwei konkurrierenden Netzpunkt-Regler.
+#
+# Vorzeichenkonvention in DIESEM Paket:
+#   Netz      + = Bezug,      − = Einspeisung
+#   Victron   + = gibt ins Hausnetz ab (Entladen), − = nimmt auf (Laden)
+#   Sungrow-Batterie  + = Laden, − = Entladen
+# ESS-Register 37 (Victron): + = Multi nimmt vom Netz, − = speist ein (prüfen!)
+#   -> geschrieben wird  reg37 = −victron_sollwert
+# =============================================================================
+
+# ----------------------------------------------------------------------------- Helfer
+input_boolean:
+  zs_freigabe:
+    name: "Zusatzspeicher Freigabe Automatik"
+    icon: mdi:battery-sync
+  zs_reserve_aktiv:
+    name: "Zusatzspeicher Reserve (Entladesperre SoC)"
+    icon: mdi:battery-lock
+
+input_select:
+  zs_zustand:
+    name: "Zusatzspeicher Zustand"
+    options: [AUS, FAILSAFE, LEERLAUF, LADEN, ENTLADEN, RESERVE]
+    initial: AUS
+
+input_number:
+  zs_soc_min:
+    {name: "ZS SoC min (Entladesperre)", min: 0, max: 50, step: 1, unit_of_measurement: "%", initial: 10}
+  zs_soc_hyst:
+    {name: "ZS SoC Hysterese", min: 2, max: 20, step: 1, unit_of_measurement: "%", initial: 5}
+  zs_soc_max_laden:
+    {name: "ZS SoC max (AC-Laden)", min: 50, max: 100, step: 1, unit_of_measurement: "%", initial: 98}
+  zs_sg_soc_vorrang:
+    # 0 = Sungrow-Vorrang ergibt sich aus der Einspeisung (Sungrow speist erst ein, wenn voll
+    # oder an seiner Ladeleistungsgrenze). >0 = zusätzlich Mindest-SoC Sungrow fürs Victron-Laden.
+    {name: "ZS Sungrow-SoC Vorrang", min: 0, max: 100, step: 1, unit_of_measurement: "%", initial: 0}
+  zs_sg_soc_entladefreigabe:
+    # Victron entlädt nur, wenn Sungrow-SoC <= diesem Wert. 100 = Victron immer zuerst (Vorgabe),
+    # z. B. 10 = Sungrow zuerst (laut Simulation gleicher Netzbezug, weniger Wandlungsverluste).
+    {name: "ZS Sungrow-SoC Entladefreigabe Victron", min: 0, max: 100, step: 1, unit_of_measurement: "%", initial: 100}
+  zs_p_laden_max:
+    {name: "ZS max. AC-Ladeleistung", min: 0, max: 3600, step: 100, unit_of_measurement: W, initial: 3000}
+  zs_p_entladen_max:
+    {name: "ZS max. Entladeleistung", min: 0, max: 4600, step: 100, unit_of_measurement: W, initial: 4000}
+  zs_marge:
+    {name: "ZS Regelmarge (Rest übernimmt Sungrow)", min: 0, max: 500, step: 10, unit_of_measurement: W, initial: 100}
+  zs_schwelle_laden:
+    {name: "ZS Einspeisung für Laden", min: 50, max: 2000, step: 50, unit_of_measurement: W, initial: 300}
+  zs_schwelle_entladen:
+    {name: "ZS Hauslast-Defizit für Entladen", min: 50, max: 2000, step: 50, unit_of_measurement: W, initial: 200}
+  zs_rampe:
+    {name: "ZS Rampe je 10 s", min: 100, max: 2000, step: 50, unit_of_measurement: W, initial: 500}
+  zs_totband:
+    {name: "ZS Totband Sollwert", min: 0, max: 300, step: 10, unit_of_measurement: W, initial: 50}
+  zs_lade_temp_min:
+    {name: "ZS min. Zelltemperatur Laden", min: -20, max: 15, step: 1, unit_of_measurement: "°C", initial: 2}
+  zs_sollwert_aktuell:
+    # zuletzt geschriebener Sollwert (Victron-Konvention dieses Pakets: + Entladen)
+    {name: "ZS Sollwert aktuell", min: -5000, max: 5000, step: 1, unit_of_measurement: W, mode: box, initial: 0}
+
+input_datetime:
+  zs_heartbeat:
+    name: "ZS Heartbeat (für Watchdog auf dem Cerbo)"
+    has_date: true
+    has_time: true
+
+# ----------------------------------------------------------------------------- Quell-Mapping
+# NUR HIER die Entity-IDs der eigenen Integrationen eintragen (Beispiel: mkaiser
+# Sungrow-Modbus-YAML; Namen und VORZEICHEN der eigenen Installation prüfen!).
+template:
+  - sensor:
+      - name: zs_netz_w
+        unique_id: zs_netz_w
+        unit_of_measurement: W
+        device_class: power
+        state_class: measurement
+        # Beispiel: Sungrow meter_active_power (+ Bezug?). Falls umgekehrt: Vorzeichen tauschen.
+        state: "{{ states('sensor.meter_active_power') | float }}"
+        availability: "{{ has_value('sensor.meter_active_power') }}"
+      - name: zs_sungrow_ac_w
+        unique_id: zs_sungrow_ac_w
+        unit_of_measurement: W
+        device_class: power
+        state: "{{ states('sensor.total_active_power') | float }}"   # WR-AC-Leistung (+ = Abgabe)
+        availability: "{{ has_value('sensor.total_active_power') }}"
+      - name: zs_sungrow_bat_w
+        unique_id: zs_sungrow_bat_w
+        unit_of_measurement: W
+        device_class: power
+        # + Laden, − Entladen
+        state: >
+          {{ states('sensor.battery_charging_power') | float(0)
+             - states('sensor.battery_discharging_power') | float(0) }}
+        availability: "{{ has_value('sensor.battery_charging_power') }}"
+      - name: zs_sungrow_soc
+        unique_id: zs_sungrow_soc
+        unit_of_measurement: "%"
+        state: "{{ states('sensor.battery_level') | float }}"
+        availability: "{{ has_value('sensor.battery_level') }}"
+      - name: zs_balkon_w
+        unique_id: zs_balkon_w
+        unit_of_measurement: W
+        device_class: power
+        # APsystems-EZ1-Integration (lokale API); fehlt sie -> 0 (Hauslast tagsüber zu niedrig)
+        state: "{{ states('sensor.ez1_total_output_power') | float(0) }}"
+      - name: zs_victron_ac_w
+        unique_id: zs_victron_ac_w
+        unit_of_measurement: W
+        device_class: power
+        # + = Victron gibt ins Haus ab
+        state: "{{ - states('sensor.zs_victron_ac_in_leistung') | float }}"
+        availability: "{{ has_value('sensor.zs_victron_ac_in_leistung') }}"
+
+  # --------------------------------------------------------------------------- Ableitungen
+      - name: zs_hauslast_w
+        unique_id: zs_hauslast_w
+        unit_of_measurement: W
+        device_class: power
+        state_class: measurement
+        # Hauslast ist unabhängig davon, wer sie deckt -> stabile Vorsteuergröße
+        state: >
+          {{ (states('sensor.zs_netz_w') | float + states('sensor.zs_sungrow_ac_w') | float
+             + states('sensor.zs_victron_ac_w') | float + states('sensor.zs_balkon_w') | float(0))
+             | round(0) }}
+        availability: >
+          {{ has_value('sensor.zs_netz_w') and has_value('sensor.zs_sungrow_ac_w')
+             and has_value('sensor.zs_victron_ac_w') }}
+      - name: zs_ueberschuss_w
+        unique_id: zs_ueberschuss_w
+        unit_of_measurement: W
+        device_class: power
+        # verfügbar fürs Victron-Laden: Einspeisung + was Victron schon aufnimmt,
+        # minus eine Sungrow-Entladung (Batterie->Batterie-Umladen verhindern)
+        state: >
+          {% set netz = states('sensor.zs_netz_w') | float %}
+          {% set v = states('sensor.zs_victron_ac_w') | float %}
+          {% set sg = states('sensor.zs_sungrow_bat_w') | float(0) %}
+          {{ (-netz - v + [sg, 0] | min) | round(0) }}
+        availability: "{{ has_value('sensor.zs_netz_w') and has_value('sensor.zs_victron_ac_w') }}"
+      - name: zs_victron_sollwert_ziel
+        unique_id: zs_victron_sollwert_ziel
+        unit_of_measurement: W
+        # Ziel je Zustand (vor Rampe/Totband)  + Entladen / − Laden
+        state: >
+          {% set z = states('input_select.zs_zustand') %}
+          {% set marge = states('input_number.zs_marge') | float %}
+          {% if z == 'LADEN' %}
+            {% set ue = states('sensor.zs_ueberschuss_lp') | float(0) - marge %}
+            {{ - ([ [ue, 0] | max, states('input_number.zs_p_laden_max') | float ] | min) | round(0) }}
+          {% elif z == 'ENTLADEN' %}
+            {% set last = states('sensor.zs_hauslast_lp') | float(0) - marge %}
+            {{ ([ [last, 0] | max, states('input_number.zs_p_entladen_max') | float ] | min) | round(0) }}
+          {% else %}
+            0
+          {% endif %}
+
+  - binary_sensor:
+      # Daten aktuell? Sonst FAILSAFE. (Sungrow-Poll i. d. R. 10–30 s)
+      - name: zs_daten_ok
+        unique_id: zs_daten_ok
+        state: >
+          {% set n = states.sensor.zs_netz_w %}
+          {% set v = states.sensor.zs_victron_soc %}
+          {{ n is not none and v is not none
+             and has_value('sensor.zs_netz_w') and has_value('sensor.zs_victron_soc')
+             and has_value('sensor.zs_victron_ac_w')
+             and (now() - n.last_reported).total_seconds() < 90
+             and (now() - v.last_reported).total_seconds() < 90 }}
+      - name: zs_victron_ok
+        unique_id: zs_victron_ok
+        state: >
+          {{ states('sensor.zs_victron_vebus_fehler') | int(99) == 0
+             and states('sensor.zs_victron_ess_modus') | int(0) == 3
+             and states('sensor.zs_bms_alarm_sammel') | int(0) == 0 }}
+      - name: zs_bedingung_laden
+        unique_id: zs_bedingung_laden
+        delay_on: "00:02:00"       # zeitliche Hysterese
+        delay_off: "00:03:00"
+        state: >
+          {{ states('sensor.zs_ueberschuss_lp') | float(0) > states('input_number.zs_schwelle_laden') | float
+             and states('sensor.zs_victron_soc') | float(100) < states('input_number.zs_soc_max_laden') | float
+             and states('sensor.zs_sungrow_soc') | float(0) >= states('input_number.zs_sg_soc_vorrang') | float
+             and states('sensor.zs_bms_temperatur') | float(-99) >= states('input_number.zs_lade_temp_min') | float }}
+      - name: zs_bedingung_entladen
+        unique_id: zs_bedingung_entladen
+        delay_on: "00:01:00"
+        delay_off: "00:02:00"
+        # Defizit = Hauslast > lokale Erzeugung ohne Victron (Netz + Victron-Anteil > Schwelle)
+        state: >
+          {{ (states('sensor.zs_netz_w') | float(0) + states('sensor.zs_victron_ac_w') | float(0)
+              + [states('sensor.zs_sungrow_bat_w') | float(0), 0] | min * -1)
+             > states('input_number.zs_schwelle_entladen') | float
+             and states('sensor.zs_sungrow_soc') | float(0) <= states('input_number.zs_sg_soc_entladefreigabe') | float }}
+
+# Tiefpass gegen Zappeln (zusätzlich zur Rampe)
+sensor:
+  - platform: filter
+    name: zs_hauslast_lp
+    unique_id: zs_hauslast_lp
+    entity_id: sensor.zs_hauslast_w
+    filters:
+      - filter: time_simple_moving_average
+        window_size: "00:00:30"
+        precision: 0
+  - platform: filter
+    name: zs_ueberschuss_lp
+    unique_id: zs_ueberschuss_lp
+    entity_id: sensor.zs_ueberschuss_w
+    filters:
+      - filter: time_simple_moving_average
+        window_size: "00:01:00"
+        precision: 0
+
+# ----------------------------------------------------------------------------- Skripte
+script:
+  zs_victron_schreiben:
+    alias: "ZS: ESS-Sollwert an Victron schreiben"
+    mode: queued
+    fields:
+      watt: {description: "+ Entladen / − Laden (Paket-Konvention)"}
+    sequence:
+      - variables:
+          reg: "{{ (- (watt | int)) }}"                          # Register 37: + = vom Netz
+          raw: "{{ reg + 65536 if reg < 0 else reg }}"          # int16 Zweierkomplement
+      - action: modbus.write_register
+        data:
+          hub: victron_gx
+          slave: 227
+          address: 37
+          value: "{{ raw | int }}"
+      - action: input_number.set_value
+        target: {entity_id: input_number.zs_sollwert_aktuell}
+        data: {value: "{{ watt | int }}"}
+
+  zs_victron_leerlauf:
+    alias: "ZS: Victron sicher in Leerlauf (Sollwert 0)"
+    mode: restart
+    sequence:
+      - action: script.zs_victron_schreiben
+        data: {watt: 0}
+
+# ----------------------------------------------------------------------------- Automationen
+automation:
+  # 1) Zustandsautomat (alle 10 s, Prioritäten von oben nach unten)
+  - id: zs_zustandsautomat
+    alias: "ZS Zustandsautomat"
+    mode: single
+    max_exceeded: silent
+    triggers:
+      - trigger: time_pattern
+        seconds: "/10"
+    actions:
+      # SoC-Hysterese der Entladesperre
+      - choose:
+          - conditions: "{{ states('sensor.zs_victron_soc') | float(0) <= states('input_number.zs_soc_min') | float }}"
+            sequence:
+              - action: input_boolean.turn_on
+                target: {entity_id: input_boolean.zs_reserve_aktiv}
+          - conditions: >
+              {{ states('sensor.zs_victron_soc') | float(0) >=
+                 states('input_number.zs_soc_min') | float + states('input_number.zs_soc_hyst') | float }}
+            sequence:
+              - action: input_boolean.turn_off
+                target: {entity_id: input_boolean.zs_reserve_aktiv}
+      - variables:
+          neu: >
+            {% if is_state('input_boolean.zs_freigabe', 'off') %}AUS
+            {% elif not is_state('binary_sensor.zs_daten_ok', 'on') or not is_state('binary_sensor.zs_victron_ok', 'on') %}FAILSAFE
+            {% elif is_state('binary_sensor.zs_bedingung_laden', 'on') %}LADEN
+            {% elif is_state('binary_sensor.zs_bedingung_entladen', 'on') and is_state('input_boolean.zs_reserve_aktiv', 'off') %}ENTLADEN
+            {% elif is_state('binary_sensor.zs_bedingung_entladen', 'on') %}RESERVE
+            {% else %}LEERLAUF{% endif %}
+      - if: "{{ neu | trim != states('input_select.zs_zustand') }}"
+        then:
+          - action: input_select.select_option
+            target: {entity_id: input_select.zs_zustand}
+            data: {option: "{{ neu | trim }}"}
+          - action: logbook.log
+            data:
+              name: Zusatzspeicher
+              message: "Zustand -> {{ neu | trim }}"
+
+  # 2) Sollwert-Schreiber: Rampe + Totband; schreibt mind. alle 30 s (hält VE.Bus-Watchdog wach)
+  - id: zs_sollwert_schreiber
+    alias: "ZS Sollwert schreiben"
+    mode: single
+    max_exceeded: silent
+    triggers:
+      - trigger: time_pattern
+        seconds: "/10"
+    actions:
+      - variables:
+          ziel: "{{ states('sensor.zs_victron_sollwert_ziel') | float(0) }}"
+          ist: "{{ states('input_number.zs_sollwert_aktuell') | float(0) }}"
+          rampe: "{{ states('input_number.zs_rampe') | float(500) }}"
+          zust: "{{ states('input_select.zs_zustand') }}"
+          neu: >
+            {% if zust in ['AUS', 'FAILSAFE', 'LEERLAUF', 'RESERVE'] %}0
+            {% else %}{{ (ist + ([[ziel - ist, rampe] | min, -rampe] | max)) | round(0) }}{% endif %}
+          faellig: >
+            {{ (now() - states.input_number.zs_sollwert_aktuell.last_updated).total_seconds() > 30 }}
+      - if: >
+          {{ (neu - ist) | abs >= states('input_number.zs_totband') | float(50)
+             or (neu == 0 and ist != 0) or faellig }}
+        then:
+          - action: script.zs_victron_schreiben
+            data: {watt: "{{ neu | int }}"}
+      - action: input_datetime.set_datetime
+        target: {entity_id: input_datetime.zs_heartbeat}
+        data: {timestamp: "{{ now().timestamp() }}"}
+
+  # 3) Fail-Safe: sofort Leerlauf bei FAILSAFE/AUS
+  - id: zs_failsafe_sofort
+    alias: "ZS Fail-Safe sofort"
+    triggers:
+      - trigger: state
+        entity_id: input_select.zs_zustand
+        to: [FAILSAFE, AUS]
+      - trigger: state
+        entity_id: binary_sensor.zs_victron_ok
+        to: "off"
+    actions:
+      - action: script.zs_victron_leerlauf
+      - action: persistent_notification.create
+        data:
+          title: "Zusatzspeicher Fail-Safe"
+          message: "Victron auf 0 W gesetzt ({{ states('input_select.zs_zustand') }})."
+
+  # 4) HA fährt herunter -> Victron in Leerlauf (zusätzlich zum Watchdog auf dem Cerbo)
+  - id: zs_ha_shutdown
+    alias: "ZS HA-Stopp -> Leerlauf"
+    triggers:
+      - trigger: homeassistant
+        event: shutdown
+    actions:
+      - action: script.zs_victron_leerlauf
+
+  # 5) Start: immer aus Leerlauf beginnen
+  - id: zs_ha_start
+    alias: "ZS HA-Start -> Leerlauf"
+    triggers:
+      - trigger: homeassistant
+        event: start
+    actions:
+      - action: input_select.select_option
+        target: {entity_id: input_select.zs_zustand}
+        data: {option: AUS}
+      - action: script.zs_victron_leerlauf

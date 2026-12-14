@@ -1,0 +1,228 @@
+# =============================================================================
+# Zentrale Parameter für alle Berechnungen
+# -----------------------------------------------------------------------------
+# Jeder Wert hat einen Status (siehe docs/annahmen.md):
+#   belegt   = aus Bestand/Messung/Vorgabe des Betreibers oder belastbarer Quelle
+#   Annahme  = plausibler Planungswert, muss durch Datenblatt/Messung ersetzt werden
+#   offen    = unbekannt, Platzhalter nur damit die Rechnung läuft
+# Werte ersetzen -> `python -m calc.run_all` erneut ausführen.
+# =============================================================================
+
+standort:
+  name: "Leipzig-Gundorf"
+  lat: 51.365          # belegt (ungefähr, Ortsteil)
+  lon: 12.265          # belegt (ungefähr)
+
+# -----------------------------------------------------------------------------
+# Zelle: Natrium-Ionen, Hakadi, prismatisch
+# -----------------------------------------------------------------------------
+zelle:
+  nennspannung_V: 3.0          # belegt (Herstellerangabe)
+  kapazitaet_Ah: 210           # belegt (Herstellerangabe)
+  zyklen: 4000                 # belegt (Herstellerangabe "4000+", Bedingungen unbekannt)
+  u_min_V: 1.5                 # Annahme (Entladeschluss) – Datenblatt fehlt
+  u_max_V: 4.0                 # Annahme (Ladeschluss) – Datenblatt fehlt
+  sicherheitsabstand_oben_V: 0.05   # Annahme: Ladeschluss nicht bis an u_max
+  sicherheitsabstand_unten_V: 0.10  # Annahme
+  # Ruhespannungskurve (OCV) SoC[%] -> U[V]. ANNAHME: typische, stark geneigte
+  # Na-Ionen-Kennlinie (Schichtoxid/Hard Carbon). Durch Messung/Datenblatt ersetzen!
+  ocv_kurve:
+    - [0, 1.50]
+    - [2, 2.00]
+    - [5, 2.30]
+    - [10, 2.50]
+    - [20, 2.75]
+    - [30, 2.90]
+    - [40, 3.00]
+    - [50, 3.10]
+    - [60, 3.22]
+    - [70, 3.35]
+    - [80, 3.50]
+    - [90, 3.70]
+    - [95, 3.82]
+    - [100, 4.00]
+  i_dauer_max_A: 105           # offen (Annahme 0,5 C) – Datenblatt fehlt
+  innenwiderstand_mOhm: 0.5    # offen (Annahme) – für Spannungseinbruch/Kurzschlussstrom
+  lade_temp_min_C: 0.0         # offen (konservative Annahme wie Li-Ion)
+  lade_temp_max_C: 45.0        # offen (Annahme)
+  entlade_temp_min_C: -20.0    # belegt-ish: Hersteller nennt 90 % Kapazität bei -20 °C
+  masse_kg: 4.5                # offen (Annahme ~140 Wh/kg)
+  mass_mm: [174, 72, 207]      # offen (Annahme, Format ähnlich LFP-Prismatik) B x T x H
+
+speicher:
+  ziel_kwh_min: 20.0           # belegt (Vorgabe)
+  ziel_kwh_max: 25.0           # belegt (Vorgabe)
+  serien_varianten: [15, 16, 17, 18]
+
+# -----------------------------------------------------------------------------
+# Wechselrichter-Kandidaten (alle Werte aus Erinnerung an Datenblätter -> verifizieren)
+# -----------------------------------------------------------------------------
+wechselrichter:
+  victron_mp2_48_5000:
+    name: "Victron MultiPlus-II 48/5000/70-50"
+    u_dc_min_V: 38.0           # Annahme (Datenblatt: Eingangsspannungsbereich 38–66 V) – verifizieren
+    u_dc_max_V: 66.0           # Annahme – verifizieren
+    u_lade_max_V: 64.0         # Annahme (max. einstellbare Ladespannung) – verifizieren
+    reserve_einbruch_V: 2.0    # Annahme: Abstand zur Abschaltung wegen Spannungseinbruch unter Last
+    p_ac_dauer_W: 4000         # Annahme (Datenblatt: 4000 W bei 25 °C) – verifizieren
+    p_ac_spitze_W: 9000        # Annahme – verifizieren
+    s_nenn_VA: 5000            # Annahme – verifizieren
+    p_ac_begrenzt_VA: 4600     # Vorgabe Schieflast VDE-AR-N 4105 (max. 4,6 kVA je Phase)
+    lader_A: 70                # Annahme – verifizieren
+    eta_wr: 0.94               # Annahme (DC->AC, Teillast eher schlechter)
+    eta_lader: 0.93            # Annahme (AC->DC)
+    leerlauf_W: 20             # Annahme (inkl. GX ~3 W; Datenblatt Nulllast ~18 W)
+    phasen: 1
+  deye_lv_3ph:
+    name: "Deye SUN-xK-SG0xLP3 (3-ph, 48 V)"
+    u_dc_min_V: 40.0           # Annahme (Datenblatt: 40–60 V) – verifizieren
+    u_dc_max_V: 60.0           # Annahme – verifizieren
+    u_lade_max_V: 60.0         # Annahme – verifizieren
+    reserve_einbruch_V: 1.5
+    p_ac_dauer_W: 8000         # je nach Modell (5/6/8/10/12 kW)
+    eta_wr: 0.95
+    eta_lader: 0.94
+    leerlauf_W: 50             # offen
+    phasen: 3
+
+gewaehlter_wr: victron_mp2_48_5000
+
+bms:
+  name: "JK Inverter-BMS (PB2A16S20P o. ä.)"
+  max_serie: 16                # Annahme: Modellbezeichnung "16S" -> 8–16S. verifizieren
+  i_dauer_A: 200               # Annahme
+  natrium_profil: offen        # offen: unterstützt Firmware Zellspannungen 1,5–4,0 V?
+
+# -----------------------------------------------------------------------------
+# PV-Modul (Default wie Hauptdach) – ALLE Datenblattwerte Annahme
+# -----------------------------------------------------------------------------
+modul:
+  name: "Eging EG-M54-HLV 400 W (Werte = Annahme, vom Typenschild übernehmen!)"
+  p_stc_W: 400                 # belegt (Typ)
+  laenge_m: 1.722              # Annahme
+  breite_m: 1.134              # Annahme
+  dicke_m: 0.030               # Annahme
+  masse_kg: 21.0               # Annahme
+  voc_V: 37.3                  # Annahme
+  vmp_V: 31.2                  # Annahme
+  isc_A: 13.7                  # Annahme
+  imp_A: 12.85                 # Annahme
+  tk_voc_pct_K: -0.27          # Annahme
+  tk_vmp_pct_K: -0.35          # Annahme (≈ TK Pmax)
+  t_zelle_min_C: -15           # Vorgabe Auslegung (Nutzer); PVGIS-Minimum Luft 2019–23: -19 °C
+  t_zelle_max_C: 70            # Annahme (Sommer, flach montiert, schlecht hinterlüftet)
+
+garage:
+  laenge_m: 7.0                # belegt (ca.)
+  breite_m: 4.0                # belegt (ca.)
+  laengsachse: "NS"            # offen! "NS" = 7 m in Nord-Süd-Richtung, "OW" = 7 m in Ost-West
+  attika_hoehe_m: 0.20         # belegt (ca. 20 cm Sockel)
+  attika_breite_m: 0.20        # offen (Annahme)
+  randabstand_min_m: 0.30      # Annahme (Windsog-Randzone/Montagesystem, Hersteller-Vorgabe ersetzt diesen Wert)
+  verschattung_sued_m: 1.0     # offen! Tiefe des verschatteten Streifens an der Südseite
+  modul_hoehe_ueber_dach_m: 0.10    # Annahme (Unterkante Modul über Dachhaut)
+  sonnenhoehe_auslegung_grad: 15    # Annahme: Attika-Schatten bis zu dieser Sonnenhöhe vermeiden
+  luecke_modul_m: 0.02         # Annahme Klemmfuge
+  firstluecke_ow_m: 0.05       # Annahme Spalt am Ost/West-"Zeltfirst"
+  wartungsgang_m: 0.0          # Annahme: Abstand zwischen O/W-Doppelreihen
+  azimut_ost_grad: 80          # Annahme: wie Hauptdach (Ausrichtung Garage offen)
+  dach_tragreserve_kg_m2: null # offen! Statik Garagendach
+
+varianten_garage:
+  flach:     {neigung: 0,  typ: flach, pvgis: [garage_flach]}
+  ow10:      {neigung: 10, typ: ostwest, pvgis: [garage_ow10_ost, garage_ow10_west]}
+  ow15:      {neigung: 15, typ: ostwest, pvgis: [garage_ow15_ost, garage_ow15_west]}
+
+mppt_kandidaten:
+  # Annahme (Victron SmartSolar-Datenblattwerte) – verifizieren
+  - {name: "SmartSolar MPPT 100/50", voc_max_V: 100, i_lade_A: 50, isc_max_A: 60}
+  - {name: "SmartSolar MPPT 150/35", voc_max_V: 150, i_lade_A: 35, isc_max_A: 40}
+  - {name: "SmartSolar MPPT 150/45", voc_max_V: 150, i_lade_A: 45, isc_max_A: 50}
+  - {name: "SmartSolar MPPT 150/60", voc_max_V: 150, i_lade_A: 60, isc_max_A: 50}
+  - {name: "SmartSolar MPPT 250/60", voc_max_V: 250, i_lade_A: 60, isc_max_A: 35}
+mppt_eta: 0.97                 # Annahme
+mppt_spannungsabstand_V: 5     # Annahme: Vmp (warm) muss Batteriespannung + 5 V überschreiten
+
+# -----------------------------------------------------------------------------
+# Bestandsanlage
+# -----------------------------------------------------------------------------
+bestand:
+  pv_hauptdach_kwp_ost: 8.0    # Annahme: 16 kWp hälftig O/W (Aufteilung offen)
+  pv_hauptdach_kwp_west: 8.0   # Annahme
+  pvgis_ost: hauptdach_ost     # Azimut 80°, 31° (Mittel aus 30–33°)
+  pvgis_west: hauptdach_west   # Azimut 260°, 31°
+  balkon_kwp: 0.8              # offen (EZ1, Modulleistung unbekannt)
+  balkon_ac_max_W: 800         # belegt (EZ1-M 800 W, ggf. gedrosselt) – prüfen
+  balkon_pvgis: garage_sued15  # offen: Ausrichtung Balkon unbekannt -> Süd 15° als Platzhalter
+  sungrow_ac_max_W: 10000      # belegt
+  sungrow_speicher_kwh: 12.8   # belegt (Nenn)
+  sungrow_soc_min: 0.05        # Annahme (Einstellung in iSolarCloud prüfen)
+  sungrow_soc_max: 1.00
+  sungrow_p_bat_max_W: 6400    # Annahme – Datenblatt SBR128 / SH10RT prüfen
+  sungrow_eta_laden: 0.95      # Annahme
+  sungrow_eta_entladen: 0.95   # Annahme
+
+# -----------------------------------------------------------------------------
+# Lastprofil
+# -----------------------------------------------------------------------------
+last:
+  quelle: platzhalter          # "platzhalter" oder Pfad zu HA-CSV (siehe calc/lastprofil.py)
+  ha_csv: data/lastprofil_ha.csv
+  ha_entity: sensor.hausverbrauch_leistung   # offen: Entity des Hausverbrauchs (W)
+  jahresverbrauch_kwh: 5000    # offen! Platzhalter Haushalt ohne E-Auto
+  ev_jahresverbrauch_kwh: 0    # offen: E-Auto-Laden (Wallbox) separat
+  ev_ladestunden: [18, 19, 20, 21]
+
+simulation:
+  jahre: [2019, 2020, 2021, 2022, 2023]   # PVGIS SARAH3
+  prioritaet_entladen: victron  # victron | sungrow (wer nachts zuerst entlädt)
+  victron_netzladen: false     # nie aus dem Netz laden (EEG/Steuerlogik)
+  garage_einspeisung_erlaubt: true
+  eta_batterie_na: 0.95        # Annahme: Energie-Wirkungsgrad Zelle (Laden*Entladen ≈ 0,90)
+  heizung_einrechnen: true
+  leerlauf_einrechnen: true
+
+wirtschaft:
+  strompreis_eur_kwh: 0.32     # offen – eigenen Tarif eintragen
+  einspeiseverguetung_eur_kwh: 0.08   # offen – Bestand/Neuanlage unterschiedlich
+
+# -----------------------------------------------------------------------------
+# Frostschutz Batteriebox
+# -----------------------------------------------------------------------------
+frost:
+  daemmung_lambda_W_mK: 0.035  # Annahme (XPS/PIR typ. 0,022–0,040)
+  daemmung_dicke_m: 0.08       # Parameter
+  waermebruecken_zuschlag: 1.3 # Annahme
+  rand_innen_m: 0.10           # Annahme Luft/BMS/Verschienung um Zellblock
+  hoehe_zusatz_m: 0.15         # Annahme BMS, Busbars über den Zellen
+  t_soll_C: 5.0                # Zieltemperatur Box (Heizung EIN unter t_soll, AUS bei t_soll+5)
+  t_aussen_auslegung_C: -16.0  # Auslegung (DIN EN 12831 Leipzig ca. -14…-16 °C, prüfen)
+  garage_offset_K: 3.0         # Annahme: unbeheizte Garage wärmer als außen
+  garage_mittelung_h: 24       # Annahme: thermische Trägheit Garage
+  zellen_cp_J_kgK: 1000        # Annahme
+  sicherheitsfaktor_heizung: 2.0
+
+# -----------------------------------------------------------------------------
+# Elektrik DC
+# -----------------------------------------------------------------------------
+elektrik:
+  kabel_laenge_bat_wr_m: 3.0   # einfache Länge (Hin+Rück wird gerechnet) – offen
+  kabel_laenge_mppt_bat_m: 2.0 # offen
+  kabel_laenge_pv_m: 15.0      # offen (Dach -> MPPT)
+  du_max_dc_pct: 1.0           # Planungsziel Spannungsfall Batterie-Kreis
+  du_max_pv_pct: 1.5
+  rho_cu_Ohm_mm2_m: 0.0178
+  # Belastbarkeit Cu einadrig flexibel, frei in Luft, 30 °C – KONSERVATIVE Annahme,
+  # Elektrofachkraft prüft nach DIN VDE 0298-4 inkl. Häufung/Temperatur
+  belastbarkeit_A:
+    4: 32
+    6: 41
+    10: 57
+    16: 76
+    25: 101
+    35: 125
+    50: 151
+    70: 192
+    95: 232
+    120: 269
+  sicherungs_reihe_A: [20, 25, 32, 40, 50, 63, 80, 100, 125, 150, 160, 175, 200, 225, 250]
