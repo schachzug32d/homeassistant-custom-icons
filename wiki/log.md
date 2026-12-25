@@ -25,3 +25,7 @@ Veraltete und widersprüchliche Anweisungen in den Skills, `poteto-agent`, Adapt
 ## [2026-12-25] task | Prompt-Audit in main übernommen
 
 Branch `claude/awesome-lovelace-cufj8s` über Pull Request #1 in `main` gemergt.
+
+## [2026-12-25] task | Superpowers in der Cloud-Sitzung installiert
+
+Plugin Superpowers 7.0.2 auf Wunsch des Nutzers installiert, nur im Container, nicht im Repo. Details: [Claude-Skills](claude-skills.md).

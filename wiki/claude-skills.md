@@ -1,6 +1,6 @@
 # Claude-Skills
 
-Skills für Claude Code liegen als Kopie in `.claude/`, weil `/plugin` in der Cloud nicht verfügbar ist. Mit den Icons haben sie nichts zu tun ([Projektüberblick](projektueberblick.md)).
+Skills für Claude Code liegen als Kopie in `.claude/`, weil `/plugin` in der Cloud nicht verfügbar ist (Einschränkung siehe [Plugins in der Cloud](#plugins-in-der-cloud)). Mit den Icons haben sie nichts zu tun ([Projektüberblick](projektueberblick.md)).
 
 | Quelle | Stand | Übernommen | Lizenz |
 |---|---|---|---|
@@ -32,3 +32,16 @@ Bei einem Update alles hier erneut anpassen.
 | Formulierungen | `diagnosing-bugs`, `to-spec`, `figure-it-out`, `ask-matt`, `wayfinder`, `principle-encode-lessons-in-structure`, `PB/opening-a-pr.md`, `PB/authoring-a-skill.md` | Druckformeln, falsche Aussagen und feste Token-Zahlen entfernt oder berichtigt |
 
 Bewusst unverändert: `implement-spec` delegiert weiter alles, weil der ganze Ablauf darauf aufbaut.
+
+## Plugins in der Cloud
+
+Widerspruch zur Aussage oben, `/plugin` sei nicht verfügbar: Das Terminal-Kommando `claude plugin` funktioniert in der Cloud-Sitzung (geprüft am 2026-12-25 mit Claude Code 2.1.358). So wurde Superpowers 7.0.2 ([obra/superpowers](https://github.com/obra/superpowers)) installiert:
+
+```
+claude plugin marketplace add anthropics/claude-plugins-official
+claude plugin install superpowers@claude-plugins-official
+```
+
+- Die Installation liegt in `~/.claude/` des Containers, nicht im Repo. In einem neuen Container fehlt sie.
+- Superpowers bringt 15 Skills mit, Aufruf mit Präfix `superpowers:`. Keine Namensgleichheit mit den Skills in `.claude/skills/`, aber inhaltliche Überschneidung, z. B. `test-driven-development` mit `tdd` und `systematic-debugging` mit `diagnosing-bugs`.
+- Ein SessionStart-Hook lädt bei jedem Start `using-superpowers`: Vor jeder Antwort sollen passende Skills aufgerufen werden. `CLAUDE.md` und direkte Anweisungen haben laut diesem Skill Vorrang.
