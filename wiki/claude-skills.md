@@ -9,9 +9,26 @@ Skills für Claude Code liegen als Kopie in `.claude/`, weil `/plugin` in der Cl
 
 ## Entscheidungen
 
-- Bei gleichem Namen gilt die Version von Matt Pocock (Vorgabe des Nutzers, 2026-12-25). Betroffen: `tdd` und `teach`. pstack-Texte, die `/tdd` oder `/teach` nennen, landen daher bei Pococks Skills, die anders arbeiten.
+- Bei gleichem Namen gilt die Version von Matt Pocock (Vorgabe des Nutzers, 2026-12-25). Betroffen: `tdd` und `teach`. pstack-Texte, die `/tdd` oder `/teach` nennen, landen daher bei Pococks Skills, die anders arbeiten. `poteto-help` und der Guide sind darauf angepasst.
 - Kein Präfix `pstack:`, Aufruf direkt als `/poteto-mode` usw.
 
 ## Gegenüber dem Original geändert
 
-Nur Verweise, in `.claude/docs/harness/claude-code.md`, `.claude/docs/guide/01-setup.md`, `.claude/skills/poteto-help/SKILL.md` und `.claude/agents/poteto-agent.md`. Bei einem Update dort erneut anpassen. `CLAUDE_PLUGIN_ROOT` kam im Original nicht vor.
+Bei einem Update alles hier erneut anpassen.
+
+**Verweise** (bei der Übernahme): `.claude/docs/harness/claude-code.md`, `.claude/docs/guide/01-setup.md`, `.claude/skills/poteto-help/SKILL.md` und `.claude/agents/poteto-agent.md`. `CLAUDE_PLUGIN_ROOT` kam im Original nicht vor.
+
+**Inhalt** (Prompt-Audit vom 2026-12-25, Zielmodell Claude Opus 5.6). Pfade unter `.claude/skills/`, `PB/` = `poteto-mode/playbooks/`:
+
+| Thema | Dateien | Jetzt |
+|---|---|---|
+| Delegieren | `PB/feature.md`, `bug-fix.md`, `perf-issue.md`, `refactoring.md`, `hillclimb.md`, `grilling` | Kleines selbst erledigen, nur Großes an Subagenten geben. Dadurch entfällt bei kleinen Änderungen die Trennung von Schreiben und Prüfen. |
+| Nachrichten nach außen | `poteto-mode` | Auch Team-Chat braucht eine Freigabe, wie in `worker.md` und `principle-never-block-on-the-human` |
+| Übernommene Arbeit | `PB/session-pickup.md` | Verlauf gilt für das, was getan wurde. Ob es funktioniert, wird geprüft. |
+| PR-Texte | `pr` | Gilt nicht in `/poteto-mode`, dort gilt `PB/opening-a-pr.md` |
+| Teststellen | `tdd` | In der Spezifikation bestätigte Stellen gelten als bestätigt |
+| `/teach` | `poteto-help`, `.claude/docs/guide/` | Als Lernen über mehrere Sitzungen beschrieben |
+| Modell | `.claude/agents/poteto-agent.md`, Adapter | `model: opus`, `effort: xhigh` statt Cursor-Name |
+| Formulierungen | `diagnosing-bugs`, `to-spec`, `figure-it-out`, `ask-matt`, `wayfinder`, `principle-encode-lessons-in-structure`, `PB/opening-a-pr.md`, `PB/authoring-a-skill.md` | Druckformeln, falsche Aussagen und feste Token-Zahlen entfernt oder berichtigt |
+
+Bewusst unverändert: `implement-spec` delegiert weiter alles, weil der ganze Ablauf darauf aufbaut.
