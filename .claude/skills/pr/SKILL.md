@@ -1,6 +1,6 @@
 ---
 name: pr
-description: "Use when writing a PR body."
+description: "Use when writing a PR body. Not inside a /poteto-mode run, whose Opening a PR playbook sets its own format."
 metadata:
   credits:
     skill: show-me
