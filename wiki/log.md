@@ -9,3 +9,7 @@ Struktur nach Karpathys LLM-Wiki angelegt (`raw/`, `wiki/`, `CLAUDE.md`). Erste 
 ## [2026-12-25] task | Skills von Matt Pocock und pstack ins Repo kopiert
 
 85 Skills, 2 Agents und die pstack-Docs nach `.claude/` übernommen. `tdd` und `teach` gab es doppelt, es gilt Pococks Version. Details: [Claude-Skills](claude-skills.md).
+
+## [2026-12-25] task | Wiki und Skills in main übernommen
+
+Branch `claude/gallant-meitner-gq56ur` auf Wunsch des Nutzers in `main` gemergt.
