@@ -42,6 +42,8 @@ claude plugin marketplace add anthropics/claude-plugins-official
 claude plugin install superpowers@claude-plugins-official
 ```
 
-- Die Installation liegt in `~/.claude/` des Containers, nicht im Repo. In einem neuen Container fehlt sie.
+- Die Installation liegt in `~/.claude/` des Containers. Dauerhaft wird sie durch zwei Einträge (seit 2026-12-25):
+  - **Cloud:** Ein Setup-Skript in der persönlichen Cloud-Umgebung des Nutzers führt die beiden Befehle in jedem neuen Container aus. Mit leerem Profil getestet, in einer neuen Sitzung noch nicht. Andere Umgebungen haben das Skript nicht.
+  - **Lokal:** `.claude/settings.json` nennt Marketplace und Plugin. In der Cloud genügt das nicht: Marketplaces aus dieser Datei werden dort nicht hinzugefügt ([Doku](https://code.claude.com/docs/en/cloud-environments)).
 - Superpowers bringt 15 Skills mit, Aufruf mit Präfix `superpowers:`. Keine Namensgleichheit mit den Skills in `.claude/skills/`, aber inhaltliche Überschneidung, z. B. `test-driven-development` mit `tdd` und `systematic-debugging` mit `diagnosing-bugs`.
 - Ein SessionStart-Hook lädt bei jedem Start `using-superpowers`: Vor jeder Antwort sollen passende Skills aufgerufen werden. `CLAUDE.md` und direkte Anweisungen haben laut diesem Skill Vorrang.
