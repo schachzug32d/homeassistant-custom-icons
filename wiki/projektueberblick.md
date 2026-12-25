@@ -13,9 +13,9 @@ Eigenes Icon-Set für Home Assistant, abgeleitet von `mathoudebine/homeassistant
 
 | Datei | Zweck |
 |---|---|
-| `icon-svg/` | Quell-SVGs, derzeit nur `star-trek-svgrepo-com.svg` |
+| `icon-svg/` | Quell-SVGs, derzeit nur `star-trek-figure.svg` |
 | `icon-svg/converted/` | Kontroll-SVGs des Konverters, nicht versioniert |
 | `svg-to-js.py` | Konverter |
-| `custom-icons.js` | Generierte Datei, die Home Assistant lädt; siehe [Offene Punkte](offene-punkte.md) |
+| `custom-icons.js` | Generierte Datei, die Home Assistant lädt; nicht von Hand ändern |
 | `hacs.json` | HACS-Metadaten (Name „My Custom Icons“) |
 | `.github/workflows/validate.yaml` | HACS-Validierung bei Push und Pull Request |

@@ -13,3 +13,7 @@ Struktur nach Karpathys LLM-Wiki angelegt (`raw/`, `wiki/`, `CLAUDE.md`). Erste 
 ## [2026-12-25] task | Wiki und Skills in main übernommen
 
 Branch `claude/gallant-meitner-gq56ur` auf Wunsch des Nutzers in `main` gemergt.
+
+## [2026-12-25] task | custom-icons.js repariert
+
+SVG in `star-trek-figure.svg` umbenannt und `custom-icons.js` neu erzeugt. Details: [Offene Punkte](offene-punkte.md).

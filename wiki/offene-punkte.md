@@ -1,14 +1,13 @@
 # Offene Punkte
 
-## `custom-icons.js` ist ungültiges JavaScript
+Derzeit keine.
 
-Stand 2026-12-25, Commit `43f1856`. `node --check` meldet „Unexpected number“ in Zeile 2, Home Assistant kann die Datei so nicht laden.
+## Erledigt
 
-- Die viewBox steht als `0 0 219.667 219.667` ohne Kommas (seit `43f1856`).
-- Der Pfad enthält echte Zeilenumbrüche innerhalb der Zeichenkette (seit `95b252a`).
+### `custom-icons.js` war ungültiges JavaScript (behoben 2026-12-25)
 
-**Lösung:** `python3 svg-to-js.py` neu ausführen. In einer Kopie getestet: Das Ergebnis besteht `node --check`.
+Seit `95b252a` standen echte Zeilenumbrüche im Pfad, seit `43f1856` fehlten die Kommas in der viewBox. Ursache waren Handänderungen an der generierten Datei.
 
-**Vorher entscheiden:** In der Datei heißt das Icon `star-trek-figure`, das SVG aber `star-trek-svgrepo-com.svg`. Ohne Umbenennung des SVG hieße es nach dem Lauf `custom:star-trek-svgrepo-com`.
+Behoben durch Umbenennen des SVG in `star-trek-figure.svg` und einen neuen Lauf von `svg-to-js.py`. Der Icon-Name bleibt `custom:star-trek-figure`. Geprüft mit `node --check` und im Browser gegen das Original-SVG, nicht in Home Assistant selbst.
 
-Siehe [SVG-Konverter](svg-konverter.md).
+**Merksatz:** `custom-icons.js` nie von Hand ändern, siehe [SVG-Konverter](svg-konverter.md).

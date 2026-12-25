@@ -5,7 +5,7 @@ Einstieg ins Projekt-Wiki. Regeln: [CLAUDE.md](../CLAUDE.md). Verlauf: [log.md](
 ## Projekt
 
 - [Projektüberblick](projektueberblick.md): Zweck, Dateien, Weg vom SVG bis Home Assistant
-- [Offene Punkte](offene-punkte.md): bekannte Fehler, darunter die ungültige `custom-icons.js`
+- [Offene Punkte](offene-punkte.md): bekannte und behobene Fehler
 
 ## Technik
 
