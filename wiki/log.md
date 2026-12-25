@@ -33,3 +33,7 @@ Plugin Superpowers 7.0.2 auf Wunsch des Nutzers installiert, nur im Container, n
 ## [2026-12-25] task | Superpowers dauerhaft eingerichtet
 
 Setup-Skript in der Cloud-Umgebung gespeichert und `.claude/settings.json` für lokale Sitzungen angelegt. Details: [Claude-Skills](claude-skills.md).
+
+## [2026-12-25] task | Superpowers-Einrichtung in main übernommen
+
+Branch `claude/adoring-edison-ux3kcd` auf Wunsch des Nutzers in `main` gemergt.
