@@ -11,6 +11,10 @@ Einstieg ins Projekt-Wiki. Regeln: [CLAUDE.md](../CLAUDE.md). Verlauf: [log.md](
 
 - [SVG-Konverter](svg-konverter.md): was `svg-to-js.py` unterstützt, Ausgabeformat, Fallstricke
 
+## Werkzeuge
+
+- [Claude-Skills](claude-skills.md): Herkunft, Stand und Anpassungen der Skills in `.claude/`
+
 ## Quellen
 
 Noch keine Quellen in `raw/` ausgewertet.

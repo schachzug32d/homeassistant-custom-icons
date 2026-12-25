@@ -5,3 +5,7 @@ Nur anhängen, neueste Einträge unten. Format: siehe [CLAUDE.md](../CLAUDE.md).
 ## [2026-12-25] task | Wiki eingerichtet
 
 Struktur nach Karpathys LLM-Wiki angelegt (`raw/`, `wiki/`, `CLAUDE.md`). Erste Seiten aus dem Repo-Bestand geschrieben: [Projektüberblick](projektueberblick.md), [SVG-Konverter](svg-konverter.md), [Offene Punkte](offene-punkte.md). Dabei gefunden: `custom-icons.js` ist ungültiges JavaScript, noch nicht behoben.
+
+## [2026-12-25] task | Skills von Matt Pocock und pstack ins Repo kopiert
+
+85 Skills, 2 Agents und die pstack-Docs nach `.claude/` übernommen. `tdd` und `teach` gab es doppelt, es gilt Pococks Version. Details: [Claude-Skills](claude-skills.md).
